@@ -11,7 +11,7 @@ use crate::{
         store::error::StoreError,
     },
     deserializer::{DeserializationError, Deserializer},
-    message::{control_message::ControlMessage, data::DataMessage, event::EventMessage},
+    message::{control_message::ControlMessage, data::DataMessage, event::RecordEventMessage},
 };
 
 #[derive(Debug, Error)]
@@ -44,7 +44,7 @@ where
     C: EventConsumer,
     D: Deserializer,
     WRT: DuplexChannel<Batch, ControlMessage>,
-    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
+    TGT: DuplexChannel<Vec<RecordEventMessage>, ControlMessage>,
 {
     pub fn new(
         external: C,
@@ -69,7 +69,7 @@ where
     C: EventConsumer,
     D: Deserializer,
     WRT: DuplexChannel<Batch, ControlMessage>,
-    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
+    TGT: DuplexChannel<Vec<RecordEventMessage>, ControlMessage>,
 {
     type Output = ();
     type Error = SourceError;
@@ -121,7 +121,7 @@ where
                 Ok(data) => data,
                 Err(e) => {
                     error!(error = %e, "Error fetching data from external source");
-                    continue;
+                    break;
                 }
             };
 
@@ -143,10 +143,10 @@ where
                 errors.into_iter().map(Result::unwrap_err).collect();
             if !errors.is_empty() {
                 error!("{:?}", errors);
-                continue;
+                break;
             }
 
-            let (data, events): (Vec<DataMessage>, Vec<EventMessage>) = batch
+            let (data, events): (Vec<DataMessage>, Vec<RecordEventMessage>) = batch
                 .into_iter()
                 .map(Result::unwrap)
                 .map(|m| m.split())
@@ -161,6 +161,7 @@ where
                 && let Err(e) = self.checkpoint.stage_checkpoint(&last.position)
             {
                 error!(error = %e, "Error writing checkpoint file");
+                break;
             }
 
             let batch = Batch {
@@ -168,13 +169,21 @@ where
                 data,
             };
 
-            trace!("Sending batch {} to writer", batch.batch_id);
+            trace!(
+                "Sending batch {} to writer. Current channel queue {}",
+                batch.batch_id,
+                self.writer_channel.current_sending_queue()
+            );
             if let Err(e) = self.writer_channel.send(batch) {
                 error!(error = %e, "Error sending batch to writer");
+                break;
             }
             trace!("Finished sending batch to writer");
 
-            trace!("Receiving control message from writer");
+            trace!(
+                "Receiving control message from writer. Current channel queue {}",
+                self.writer_channel.current_receiving_queue()
+            );
             let res = self.writer_channel.receive();
             trace!("Received control message from writer");
             match res {
@@ -184,20 +193,30 @@ where
                     // Commit records for external event source
                     if let Err(e) = self.consumer.commit() {
                         error!(error = %e, "Event commit error");
+                        break;
                     }
 
                     // Write checkpoint for latest record from external event source
                     if let Err(e) = self.checkpoint.write_checkpoint() {
                         error!(error = %e, "Error writing checkpoint file");
+                        break;
                     }
 
                     // Send event messages to next component
-                    trace!("Sending event message to target");
+                    trace!(
+                        "Sending event message to target. Current sending queue {}",
+                        self.target_channel.current_sending_queue()
+                    );
                     if let Err(e) = self.target_channel.send(events) {
                         error!(error = %e, "Error while sending event message");
+                        break;
                     }
                     trace!("Finished sending event message to target");
 
+                    trace!(
+                        "Receiving control message from target. Current receiving queue {}",
+                        self.target_channel.current_receiving_queue()
+                    );
                     match self.target_channel.receive() {
                         _ => (),
                     };
@@ -206,10 +225,13 @@ where
                 //
                 Ok(ControlMessage::NACK) => {}
                 Err(e) => {
-                    error!(error = %e, "Error receiving")
+                    error!(error = %e, "Error receiving");
+                    break;
                 }
             }
         }
+
+        trace!("Exiting source");
 
         Ok(())
     }

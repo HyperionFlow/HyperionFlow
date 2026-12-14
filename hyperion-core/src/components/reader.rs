@@ -4,7 +4,7 @@ use crate::{
         component::{Component, ComponentContext, DefaultComponentContext},
         store::{error::StoreError, reader::StoreReader},
     },
-    message::{data::DataMessage, event::EventMessage},
+    message::{data::DataMessage, event::RecordEventMessage},
 };
 
 pub struct ReaderComponent<RE, C, Ctx: ComponentContext = DefaultComponentContext> {
@@ -26,7 +26,7 @@ impl<RE, C> ReaderComponent<RE, C> {
 impl<RE, C> Component for ReaderComponent<RE, C>
 where
     RE: StoreReader,
-    C: DuplexChannel<DataMessage, EventMessage>,
+    C: DuplexChannel<DataMessage, RecordEventMessage>,
 {
     type Output = ();
     type Error = StoreError;

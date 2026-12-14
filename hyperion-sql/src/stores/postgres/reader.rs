@@ -61,6 +61,14 @@ impl PostgreSQLReader {
     }
 
     pub fn row_to_datamessage(row: Row) -> Result<DataMessage, PostgreSQLError> {
+        if row.is_empty() {
+            return Ok(DataMessage {
+                key: None,
+                value: Value::Null,
+                time: Timestamp::now(),
+            });
+        }
+
         let mut map = Map::new();
         for col in row.columns() {
             let col_name = col.name();
@@ -100,6 +108,7 @@ impl StoreReader for PostgreSQLReader {
             .pgclient
             .query(&self.statement, &[&m.time.as_i64()]);
         if let Ok(rows) = res {
+            dbg!(&rows);
             for row in rows {
                 if row.is_empty() {
                     continue;

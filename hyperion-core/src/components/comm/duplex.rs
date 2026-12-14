@@ -9,6 +9,9 @@ pub enum DuplexError {
 }
 
 pub trait DuplexChannel<Send, Recv> {
+    fn current_sending_queue(&self) -> usize;
+    fn current_receiving_queue(&self) -> usize;
+
     fn send(&self, item: Send) -> Result<(), DuplexError>;
     fn send_all(&self, items: Vec<Send>) -> Result<(), DuplexError>;
 

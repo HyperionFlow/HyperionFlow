@@ -41,12 +41,16 @@ impl Checkpoint {
         }
     }
 
+    pub fn exists(&self) -> bool {
+        let ckpt_exists = fs::exists(&self.ckpt_file);
+        !(matches!(ckpt_exists, Ok(false)) || ckpt_exists.is_err())
+    }
+
     /// Load latest written checkpoint
     ///
     /// Reads the file `parent_path`/`name`.hypckpt and returns [SourceEventPosition] on success.
     pub fn load_checkpoint(&self) -> Result<Position, CheckpointError> {
-        let ckpt_exists = fs::exists(&self.ckpt_file);
-        if matches!(ckpt_exists, Ok(false)) || ckpt_exists.is_err() {
+        if !self.exists() {
             return Err(CheckpointError::FileNotFound(
                 self.ckpt_file.to_str().unwrap().to_string(),
             ));

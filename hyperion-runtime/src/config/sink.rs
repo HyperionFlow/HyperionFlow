@@ -1,5 +1,5 @@
 use hyperion_core::message::control_message::ControlMessage;
-use hyperion_core::message::event::EventMessage;
+use hyperion_core::message::event::RecordEventMessage;
 use hyperion_core::schema::Schema;
 use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
 use serde::Deserialize;
@@ -13,7 +13,7 @@ use hyperion_mql::reader::MongoDBReader;
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::reader::PostgreSQLReader;
 
-use crate::config::comm::{ControlChannelSender, DuplexSyncChannel, EventChannelReceiver};
+use crate::config::comm::DuplexSyncChannel;
 use crate::config::producer::Producer;
 use crate::runtime::engine::BuildContext;
 use crate::runtime::runnable::{Runnable, ToRunnable};
@@ -49,7 +49,7 @@ impl SinkConfig {
     pub fn build(
         self,
         build_context: &BuildContext<'_>,
-        channel: DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
+        channel: DuplexSyncChannel<ControlMessage, Vec<RecordEventMessage>>,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let reader = match self.reader {

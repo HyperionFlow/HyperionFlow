@@ -1,12 +1,15 @@
 use std::{fs, path::PathBuf, process::exit};
 
 use hyperion_core::{
-    components::{sink::SinkError, source::SourceError, store::error::StoreError, task::TaskError},
+    components::{
+        comm::receiver, multiplexer::MutliplexerError, sink::SinkError, source::SourceError,
+        store::error::StoreError, task::TaskError, tick_generator::TickGeneratorError,
+    },
     validatable::{Validatable, ValidationError},
 };
 use hyperion_lang::{algebra_ast::LogicalPlan, error::ASTError, pipeline::PipelineAST};
 use thiserror::Error;
-use tracing::{debug, error, trace};
+use tracing::{Instrument, debug, error, trace};
 
 use crate::{
     config::{
@@ -15,9 +18,12 @@ use crate::{
         pipeline::PipelineConfig,
     },
     runtime::{
+        runnable::ToRunnable,
         runtime_compiler::RuntimeCompiler,
         runtime_visitor::RuntimeVisitor,
         thread_manager::{ThreadManager, ThreadManagerError},
+        tick_event_multiplexer::RuntimeEventTickMultiplexer,
+        tick_generator::RuntimeTickGenerator,
     },
 };
 
@@ -54,6 +60,10 @@ pub enum EngineError {
     ThreadManagerError(#[from] ThreadManagerError),
     #[error("Query error: {0}")]
     ASTError(#[from] ASTError),
+    #[error("Tick generator error: {0}")]
+    TickGeneratorError(#[from] TickGeneratorError),
+    #[error("Tick generator error: {0}")]
+    MultiplexerError(#[from] MutliplexerError),
     #[error("{0}")]
     Custom(String),
 }
@@ -99,6 +109,9 @@ impl Engine {
         let (task_sink_channel, sink_task_channel) =
             DuplexSyncChannel::new_pair(self.config.channel_size);
 
+        let (task_processor_channel, processor_task_channel) =
+            DuplexSyncChannel::new_pair(self.config.channel_size);
+
         trace!("Parsing task query into logical plan");
         let mut pipeline = PipelineAST::parse(&config.task.processor.query)
             .map_err(|e| EngineError::Custom(e.to_string()))?;
@@ -132,12 +145,39 @@ impl Engine {
         )?;
         runnables.extend(sources);
 
+        let (task_source_sender, task_source_receiver) = task_source_channel.deconstruct();
+
+        let Channel {
+            sender: timestamp_sender,
+            receiver: timestamp_receiver,
+        } = Channel::new(self.config.channel_size);
+
+        let Channel {
+            sender: event_sender,
+            receiver: event_receiver,
+        } = Channel::new(self.config.channel_size);
+
+        let task_source_channel = DuplexSyncChannel::new(task_source_sender, event_receiver);
+
+        let tick_generator = RuntimeTickGenerator::new(vec![timestamp_sender]);
+        runnables.push(("TICK_GENERATOR".to_string(), tick_generator.to_runnable()));
+
+        let multiplexer = RuntimeEventTickMultiplexer::new(
+            timestamp_receiver,
+            task_source_receiver,
+            event_sender,
+        );
+
+        runnables.push(("MULTIPLEXER".to_string(), multiplexer.to_runnable()));
+
         debug!("Building task configuration: {}", config.task.name);
 
         let tasks = config.task.build(
             &build_context,
             task_source_channel,
             task_sink_channel,
+            task_processor_channel,
+            processor_task_channel,
             runtime.trigger_type.unwrap(),
         )?;
         runnables.extend(tasks);

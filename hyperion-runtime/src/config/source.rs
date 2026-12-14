@@ -1,7 +1,7 @@
 use hyperion_core::{
     batch::Batch,
     components::log::checkpoint::Checkpoint,
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{control_message::ControlMessage, event::RecordEventMessage},
     schema::Schema,
     validatable::Validatable,
 };
@@ -97,11 +97,11 @@ impl SourceConfig {
         build_context: &BuildContext<'_>,
         writer_source_channel: DuplexSyncChannel<ControlMessage, Batch>,
         source_writer_channel: DuplexSyncChannel<Batch, ControlMessage>,
-        source_target_channel: DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+        source_target_channel: DuplexSyncChannel<Vec<RecordEventMessage>, ControlMessage>,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let external = Self::build_external(self.consumer)?;
-        let internal = Self::build_writer(
+        let writer = Self::build_writer(
             self.writer,
             writer_source_channel,
             build_context,
@@ -119,7 +119,7 @@ impl SourceConfig {
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime source".to_string()))?;
 
-        let writer = (format!("{}_WRITER", self.name), internal);
+        let writer = (format!("{}_WRITER", self.name), writer);
         let source = (self.name, source.to_runnable());
         Ok(vec![source, writer])
     }

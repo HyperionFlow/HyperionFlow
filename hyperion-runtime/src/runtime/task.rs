@@ -2,18 +2,16 @@ use std::sync::{Arc, atomic::AtomicBool};
 
 use hyperion_core::{
     components::{component::Component, task::Task},
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{
+        control_message::ControlMessage,
+        event::{EventMessage, RecordEventMessage},
+        process::ProcessMessage,
+    },
 };
+use tracing::Event;
 
 use crate::{
-    config::{
-        comm::{
-            ControlChannelReceiver, ControlChannelSender, DuplexSyncChannel, EventChannelReceiver,
-            EventChannelSender,
-        },
-        processor::Processor,
-        trigger::TriggerType,
-    },
+    config::{comm::DuplexSyncChannel, trigger::TriggerType},
     runtime::{
         engine::EngineError,
         runnable::{Runnable, ToRunnable},
@@ -21,9 +19,9 @@ use crate::{
 };
 
 pub type RuntimeTask = Task<
-    DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+    DuplexSyncChannel<Vec<RecordEventMessage>, ControlMessage>,
     DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
-    Processor,
+    DuplexSyncChannel<ProcessMessage, ControlMessage>,
     TriggerType,
 >;
 

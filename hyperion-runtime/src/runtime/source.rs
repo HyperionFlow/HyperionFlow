@@ -1,9 +1,7 @@
-use std::sync::{Arc, atomic::AtomicBool};
-
 use hyperion_core::{
     batch::Batch,
     components::{component::Component, source::Source},
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{control_message::ControlMessage, event::RecordEventMessage},
 };
 
 use crate::{
@@ -18,7 +16,7 @@ pub type RuntimeSource = Source<
     Consumer,
     DeserializerType,
     DuplexSyncChannel<Batch, ControlMessage>,
-    DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+    DuplexSyncChannel<Vec<RecordEventMessage>, ControlMessage>,
 >;
 
 impl Runnable for RuntimeSource {

@@ -1,3 +1,4 @@
+use hyperion_value::Timestamp;
 use thiserror::Error;
 
 use crate::message::{event_record::EventRecord, process::ProcessMessage};
@@ -30,7 +31,14 @@ pub enum TriggerError {}
 pub trait Trigger {
     fn on_event<'event>(
         &mut self,
-        event: EventRecord<'event>,
-    ) -> Result<TriggerAction, TriggerError>;
+        _event: EventRecord<'event>,
+    ) -> Result<TriggerAction, TriggerError> {
+        Ok(TriggerAction::Continue)
+    }
+
+    fn on_processing_time(&mut self, _current: Timestamp) -> Result<TriggerAction, TriggerError> {
+        Ok(TriggerAction::Continue)
+    }
+
     fn reset(&mut self);
 }

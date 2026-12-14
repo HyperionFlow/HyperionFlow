@@ -11,8 +11,8 @@ name = "SQL_SOURCE"
 type = "kafka"
 
 [pipelines.source.consumer.config]
-host = "kafka"
-port = 29092
+host = "localhost"
+port = 9092
 topic = "test_in"
 group = "test"
 partition = 1
@@ -21,7 +21,7 @@ partition = 1
 type = "postgres"
 
 [pipelines.source.writer.config]
-host = "postgres"
+host = "localhost"
 port = 5432
 user = "postgres"
 dbname = "postgres"
@@ -54,7 +54,7 @@ query = """
 
 [pipelines.task.processor.config]
 type = "postgres"
-host = "postgres"
+host = "localhost"
 port = 5432
 user = "postgres"
 dbname = "postgres"
@@ -63,7 +63,7 @@ password = "postgres"
 [pipelines.task.schema]
 name = "processed"
 fields = [
-    { "name" = "avg_value", "data_type" = "Float", nullable = false },
+    { "name" = "avg_value", "data_type" = "Float", nullable = true },
     { "name" = "_processing_time", "data_type" = "Timestamp", nullable = false },
     { "name" = "window_begin", "data_type" = "Timestamp", nullable = false },
     { "name" = "window_end", "data_type" = "Timestamp", nullable = false },
@@ -89,7 +89,7 @@ type = "json"
 type = "postgres"
 
 [pipelines.sink.reader.config]
-host = "postgres"
+host = "localhost"
 port = 5432
 user = "postgres"
 dbname = "postgres"
@@ -100,8 +100,8 @@ query = "SELECT avg_value, _processing_time FROM processed WHERE _processing_tim
 type = "kafka"
 
 [pipelines.sink.producer.config]
-host = "kafka"
-port = 29092
+host = "localhost"
+port = 9092
 topic = "test_out"
 group = "test"
 partition = 1

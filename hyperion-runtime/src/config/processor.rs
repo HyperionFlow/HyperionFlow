@@ -1,8 +1,4 @@
-use hyperion_core::{
-    components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, TimeRange},
-    validatable::{Validatable, ValidationError},
-};
+use hyperion_core::validatable::{Validatable, ValidationError};
 
 use serde::Deserialize;
 
@@ -13,6 +9,13 @@ use hyperion_mql::processor::{MongoDBProcessor, MongoDBProcessorConfiguration};
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::processor::{
     PostgreSQLProcessor, PostgreSQLProcessorConfiguration,
+};
+
+#[cfg(feature = "sql")]
+use crate::runtime::processor::RuntimeProcessor;
+use crate::runtime::{
+    engine::EngineError,
+    runnable::{Runnable, ToRunnable},
 };
 
 #[derive(Debug, Deserialize)]
@@ -58,22 +61,22 @@ impl Validatable for ProcessorConfigType {
 
 pub enum Processor {
     #[cfg(feature = "sql")]
-    Postgres(PostgreSQLProcessor),
+    Postgres(RuntimeProcessor<PostgreSQLProcessor>),
     #[cfg(feature = "mql")]
-    Mongodb(MongoDBProcessor),
+    Mongodb(RuntimeProcessor<MongoDBProcessor>),
     #[cfg(feature = "cypher")]
-    Neo4j(Neo4jProcessor),
+    Neo4j(RuntimeProcessor<Neo4jProcessor>),
 }
 
-impl StoreProcessor for Processor {
-    fn process(&mut self, m: ProcessMessage) -> Result<(), StoreError> {
+impl Processor {
+    pub fn to_runnable(self) -> Box<dyn Runnable<Output = Result<(), EngineError>>> {
         match self {
             #[cfg(feature = "sql")]
-            Processor::Postgres(postgres) => postgres.process(m),
+            Processor::Postgres(processor_component) => processor_component.to_runnable(),
             #[cfg(feature = "mql")]
-            Processor::Mongodb(mongodb) => mongodb.process(m),
+            Processor::Mongodb(processor_component) => processor_component.to_runnable(),
             #[cfg(feature = "cypher")]
-            Processor::Neo4j(neo4j) => neo4j.process(m),
+            Processor::Neo4j(processor_component) => processor_component.to_runnable(),
         }
     }
 }

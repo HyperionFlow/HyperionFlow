@@ -11,6 +11,7 @@ use hyperion_core::{
 };
 use hyperion_value::Timestamp;
 use serde::Deserialize;
+use tracing::trace;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "config")]
@@ -46,6 +47,13 @@ impl Trigger for TriggerType {
             TriggerType::TumbleWindowTrigger(trigger) => trigger.reset(),
         }
     }
+
+    fn on_processing_time(&mut self, current: Timestamp) -> Result<TriggerAction, TriggerError> {
+        match self {
+            TriggerType::CountTrigger(trigger) => trigger.on_processing_time(current),
+            TriggerType::TumbleWindowTrigger(trigger) => trigger.on_processing_time(current),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,21 +78,22 @@ impl Validatable for WindowTrigger {
 }
 
 impl Trigger for WindowTrigger {
-    fn on_event<'event>(
-        &mut self,
-        event: EventRecord<'event>,
-    ) -> Result<TriggerAction, TriggerError> {
+    fn on_processing_time(&mut self, current: Timestamp) -> Result<TriggerAction, TriggerError> {
         if self.lower.is_empty() {
             // Bind beginning of window to lower timestamp.
             // TODO: Bind window to fixed timestamp starting point instead of first record
-            let lower = event.ingestion_time.clone();
-            let mut upper = lower.clone();
+            let mut upper = current.clone();
             upper.delay(self.size);
-            self.lower = lower;
+            self.lower = current;
             self.upper = upper;
         }
 
-        if event.ingestion_time < &self.upper {
+        trace!(
+            "Window[{}, {}], Current: {}",
+            self.lower, self.upper, current
+        );
+
+        if current < self.upper {
             Ok(TriggerAction::Continue)
         } else {
             let range = TimeRange {

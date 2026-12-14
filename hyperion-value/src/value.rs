@@ -94,6 +94,10 @@ impl From<Vec<u8>> for Value {
 }
 
 impl Value {
+    pub fn is_null(&self) -> bool {
+        self.get_type() == ValueType::Null
+    }
+
     pub fn get_type(&self) -> ValueType {
         match self {
             Value::Null => ValueType::Null,
