@@ -7,4 +7,6 @@ pub mod sink;
 pub mod source;
 pub mod task;
 pub mod thread_manager;
+pub mod tick_event_multiplexer;
+pub mod tick_generator;
 pub mod writer;

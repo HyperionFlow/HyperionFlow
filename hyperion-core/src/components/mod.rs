@@ -18,3 +18,6 @@ pub mod writer;
 
 pub mod processor;
 pub mod window_scheduler;
+
+pub mod multiplexer;
+pub mod tick_generator;

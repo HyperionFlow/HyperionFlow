@@ -1,7 +1,7 @@
 use hyperion_core::{
     batch::Batch,
     components::log::checkpoint::Checkpoint,
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{control_message::ControlMessage, event::RecordEventMessage},
     schema::Schema,
     validatable::Validatable,
 };
@@ -97,7 +97,7 @@ impl SourceConfig {
         build_context: &BuildContext<'_>,
         writer_source_channel: DuplexSyncChannel<ControlMessage, Batch>,
         source_writer_channel: DuplexSyncChannel<Batch, ControlMessage>,
-        source_target_channel: DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+        source_target_channel: DuplexSyncChannel<Vec<RecordEventMessage>, ControlMessage>,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let external = Self::build_external(self.consumer)?;

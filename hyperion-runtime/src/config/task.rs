@@ -1,6 +1,10 @@
 use hyperion_core::{
     components::log::checkpoint::Checkpoint,
-    message::{control_message::ControlMessage, event::EventMessage, process::ProcessMessage},
+    message::{
+        control_message::ControlMessage,
+        event::{EventMessage, RecordEventMessage},
+        process::ProcessMessage,
+    },
     schema::Schema,
     validatable::{Validatable, ValidationError},
 };
@@ -81,7 +85,7 @@ impl TaskConfig {
         self,
         build_context: &BuildContext<'_>,
         source_channel: DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
-        target_channel: DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+        target_channel: DuplexSyncChannel<Vec<RecordEventMessage>, ControlMessage>,
         task_processor_channel: DuplexSyncChannel<ProcessMessage, ControlMessage>,
         processor_task_channel: DuplexSyncChannel<ControlMessage, ProcessMessage>,
         trigger: TriggerType,

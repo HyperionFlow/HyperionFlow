@@ -1,6 +1,6 @@
 use hyperion_core::{
     components::{component::Component, sink::Sink},
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{control_message::ControlMessage, event::RecordEventMessage},
 };
 
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub type RuntimeSink =
-    Sink<DuplexSyncChannel<ControlMessage, Vec<EventMessage>>, Reader, SerializerType, Producer>;
+    Sink<DuplexSyncChannel<ControlMessage, Vec<RecordEventMessage>>, Reader, SerializerType, Producer>;
 
 impl Runnable for RuntimeSink {
     type Output = Result<(), EngineError>;

@@ -52,20 +52,20 @@ services:
     networks:
       - kafka-net
 
-  hyperion:
-    build:
-      context: ../../..
-      args:
-        FEATURES: sql,kafka
-    depends_on:
-      kafka:
-        condition: service_healthy
-    environment:
-      CONFIG_FILE: /config.toml
-    volumes:
-      - ./config.toml:/config.toml
-    networks:
-      - kafka-net
+#  hyperion:
+#    build:
+#      context: ../../..
+#      args:
+#        FEATURES: sql,kafka
+#    depends_on:
+#      kafka:
+#        condition: service_healthy
+#    environment:
+#      CONFIG_FILE: /config.toml
+#    volumes:
+#      - ./config.toml:/config.toml
+#    networks:
+#      - kafka-net
 
   verifier:
     build: ../verifier

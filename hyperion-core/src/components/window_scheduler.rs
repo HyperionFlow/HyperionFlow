@@ -1,52 +1,56 @@
-/*use crate::{
+use std::{thread::sleep, time::Duration};
+
+use crate::{
     components::{
         comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
         trigger::{Trigger, TriggerError},
     },
-    message::{event::EventMessage, process::ProcessMessage},
+    message::{event::RecordEventMessage, process::ProcessMessage},
 };
 use hyperion_value::Timestamp;
-use tracing::error;
+use tracing::{error, info};
 
 use super::trigger::TriggerAction;
 
-pub struct WindowSchedulerComponent<T, R, S, Ctx: ComponentContext = DefaultComponentContext> {
-    receiver: R,
-    sender: S,
+pub struct WindowSchedulerComponent<T, C, Ctx: ComponentContext = DefaultComponentContext> {
+    channel: C,
     trigger: T,
     ctx: Ctx,
 }
 
-impl<T, R, S> WindowSchedulerComponent<T, R, S>
+impl<T, C> WindowSchedulerComponent<T, C>
 where
     T: Trigger,
-    TGT: DuplexChannel<ProcessMessage, Vec<EventMessage>>,
+    C: DuplexChannel<ProcessMessage, Vec<RecordEventMessage>>,
 {
-    pub fn new(receiver: R, sender: S, trigger: T) -> Self {
+    pub fn new(channel: C, trigger: T) -> Self {
         Self {
-            receiver,
-            sender,
+            channel,
             trigger,
             ctx: DefaultComponentContext::default(),
         }
     }
 }
 
-impl<T, R, S> Component for WindowSchedulerComponent<T, R, S>
+impl<T, C> Component for WindowSchedulerComponent<T, C>
 where
     T: Trigger,
-    R: Receiver<Vec<EventMessage>>,
-    S: Sender<ProcessMessage>,
+    C: DuplexChannel<ProcessMessage, Vec<RecordEventMessage>>,
 {
     type Output = ();
     type Error = TriggerError;
 
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         loop {
+            if self.ctx.is_shutdown() {
+                info!("Shutting down");
+                break;
+            }
+
             let current = Timestamp::now();
             match self.trigger.on_processing_time(current) {
-                Ok(TriggerAction::Fire(m)) => match self.sender.send(m) {
+                Ok(TriggerAction::Fire(m)) => match self.channel.send(m) {
                     Ok(_) => continue,
                     Err(e) => {
                         error!(error = %e, "Error sending processing message");
@@ -58,7 +62,9 @@ where
                     error!(error = %e, "Error triggering");
                 }
             }
+            sleep(Duration::from_millis(500));
         }
+
+        Ok(())
     }
 }
-*/

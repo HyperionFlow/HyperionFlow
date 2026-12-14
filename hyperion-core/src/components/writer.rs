@@ -43,23 +43,32 @@ where
                 break;
             }
 
+            trace!(
+                "Receiving batch from source. Current channel queue {}",
+                self.channel.current_receiving_queue()
+            );
             let res = self.channel.receive();
             let batch = match res {
                 Ok(data) => data,
                 Err(e) => {
                     error!(error = %e, "Error receiving");
-                    continue;
+                    break;
                 }
             };
 
             trace!("Received batch {}", batch.batch_id);
 
             let res = self.writer.write_batch(batch.data);
+            trace!(
+                "Sending control message to source. Current channel queue {}",
+                self.channel.current_sending_queue()
+            );
             match res {
                 Ok(_) => self.channel.send(ControlMessage::ACK),
                 Err(e) => {
                     error!(error = %e, "Error writing");
-                    self.channel.send(ControlMessage::NACK)
+                    self.channel.send(ControlMessage::NACK);
+                    break;
                 }
             };
         }

@@ -8,7 +8,7 @@ use crate::{
         component::{Component, ComponentContext, DefaultComponentContext},
         log::checkpoint::Checkpoint,
     },
-    message::{control_message::ControlMessage, event::EventMessage},
+    message::{control_message::ControlMessage, data::DataMessage, event::RecordEventMessage},
     serializer::Serializer,
 };
 use crate::{
@@ -21,7 +21,7 @@ pub enum SinkError {}
 
 pub struct Sink<C, R, S, EP, Ctx: ComponentContext = DefaultComponentContext>
 where
-    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<RecordEventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
@@ -36,7 +36,7 @@ where
 
 impl<C, R, S, EP> Sink<C, R, S, EP>
 where
-    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<RecordEventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
@@ -61,7 +61,7 @@ where
 
 impl<C, R, S, EP> Component for Sink<C, R, S, EP>
 where
-    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<RecordEventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
@@ -86,16 +86,24 @@ where
                 break;
             }
 
+            trace!(
+                "Receiving record event messages from task. Current message queue {}",
+                self.channel.current_receiving_queue()
+            );
             let res = self.channel.receive();
             let events = match res {
                 Ok(events) => events,
                 Err(e) => {
                     error!(error = %e, "Error receiving event messages");
+                    trace!(
+                        "Sending control message to task. Current message queue {}",
+                        self.channel.current_sending_queue()
+                    );
                     if let Err(e) = self.channel.send(ControlMessage::NACK) {
                         error!(error = %e, "Error sending control message");
                         break;
                     }
-                    continue;
+                    break;
                 }
             };
 
@@ -113,9 +121,11 @@ where
                 Ok(data) => data,
                 Err(e) => {
                     error!(error = %e, "Read error");
-                    continue;
+                    break;
                 }
             };
+
+            let data: Vec<DataMessage> = data.into_iter().filter(|d| !d.value.is_null()).collect();
 
             if let Err(e) = self.checkpoint.write_checkpoint() {
                 error!(error = %e, "Error writing checkpoint file");
@@ -123,6 +133,7 @@ where
 
             if data.is_empty() {
                 trace!("No data");
+                self.channel.send(ControlMessage::ACK);
                 continue;
             }
 
@@ -136,11 +147,17 @@ where
             trace!("Pushing {} records", ser.len());
             if let Err(e) = self.producer.push(ser) {
                 error!(error = %e, "Error pushing data to external source");
+                break;
             }
 
+            trace!(
+                "Sending control message to task. Current message queue {}",
+                self.channel.current_sending_queue()
+            );
             let res = self.channel.send(ControlMessage::ACK);
             if let Err(e) = res {
                 error!(error = %e, "Error sending control message");
+                break;
             }
 
             //self.producer.commit();

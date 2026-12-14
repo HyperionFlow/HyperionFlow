@@ -1,6 +1,6 @@
 use hyperion_value::{Bytes, Timestamp, Value};
 
-use crate::message::{data::DataMessage, event::EventMessage, position::Position};
+use crate::message::{data::DataMessage, event::RecordEventMessage, position::Position};
 
 /// The decoded message.
 /// Defines the parsed data consumed from an external event source.
@@ -14,14 +14,14 @@ pub struct DecodedMessage {
 
 impl DecodedMessage {
     /// Split the decoded message into a data message and an event message
-    pub fn split(self) -> (DataMessage, EventMessage) {
+    pub fn split(self) -> (DataMessage, RecordEventMessage) {
         (
             DataMessage {
                 key: self.key.clone(),
                 value: self.value,
                 time: self.ingestion_time,
             },
-            EventMessage {
+            RecordEventMessage {
                 key: self.key,
                 position: self.position,
                 ingestion_time: self.ingestion_time,

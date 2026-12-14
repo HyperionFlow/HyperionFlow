@@ -135,6 +135,7 @@ impl PostgreSQLProcessor {
 
 impl StoreProcessor for PostgreSQLProcessor {
     fn process(&mut self, m: ProcessMessage) -> Result<(), StoreError> {
+        trace!("Executing query {:?}", self.statement);
         match m.operation {
             Operation::Range => self.process_range_query(m.data),
             Operation::Window => self.process_window_query(m.data),

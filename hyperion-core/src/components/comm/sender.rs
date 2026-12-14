@@ -7,5 +7,6 @@ pub enum SenderError {
 }
 
 pub trait Sender<T> {
+    fn current_queue_buffer(&self) -> usize;
     fn send(&self, m: T) -> Result<(), SenderError>;
 }
