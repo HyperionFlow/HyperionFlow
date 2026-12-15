@@ -3,21 +3,22 @@ use std::{thread::sleep, time::Duration};
 use hyperion_value::Timestamp;
 use thiserror::Error;
 
-use crate::{
-    components::{comm::sender::Sender, component::Component},
-    message::event::EventMessage,
-};
+use crate::components::{comm::sender::Sender, component::Component};
 
-pub struct TickGeneratorComponent<S> {
+pub struct TimestampGeneratorComponent<S> {
     senders: Vec<S>,
+    sleep_time: Duration,
 }
 
-impl<S> TickGeneratorComponent<S>
+impl<S> TimestampGeneratorComponent<S>
 where
     S: Sender<Timestamp>,
 {
-    pub fn new(senders: Vec<S>) -> Self {
-        Self { senders }
+    pub fn new(senders: Vec<S>, sleep_time: Duration) -> Self {
+        Self {
+            senders,
+            sleep_time,
+        }
     }
 }
 
@@ -27,7 +28,7 @@ pub enum TickGeneratorError {
     Error(String),
 }
 
-impl<S> Component for TickGeneratorComponent<S>
+impl<S> Component for TimestampGeneratorComponent<S>
 where
     S: Sender<Timestamp>,
 {
@@ -40,7 +41,7 @@ where
             for s in self.senders.iter() {
                 s.send(current);
             }
-            sleep(Duration::from_nanos(100));
+            sleep(self.sleep_time);
         }
     }
 }
