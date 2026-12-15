@@ -2,7 +2,7 @@ use hyperion_core::components::store::error::StoreError;
 use postgres::error::DbError;
 use thiserror::Error;
 
-use crate::stores::postgres::util::SQLError;
+use crate::error::SQLError;
 
 #[derive(Debug, Error)]
 pub enum PostgreSQLError {

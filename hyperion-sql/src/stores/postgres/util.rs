@@ -1,11 +1,9 @@
 use std::error::Error;
 
-use hyperion_lang::error::ASTError;
 use hyperion_value::Value;
 use postgres::types::{FromSql, IsNull, ToSql, Type, private::BytesMut, to_sql_checked};
-use thiserror::Error;
 
-use crate::value_types::SQLValue;
+use crate::{error::SQLError, value_types::SQLValue};
 
 impl ToSql for SQLValue {
     fn to_sql(
@@ -44,20 +42,6 @@ impl ToSql for SQLValue {
     }
 
     to_sql_checked!();
-}
-
-#[derive(Debug, Error)]
-pub enum SQLError {
-    #[error("{0}")]
-    ASTError(#[from] ASTError),
-    #[error("Unsupported SQL type {0}")]
-    UnsupportedType(String),
-    #[error("Invalid column: {0}")]
-    InvalidColumn(String),
-    #[error("Invalid table: {0}")]
-    InvalidTable(String),
-    #[error("{0}")]
-    Custom(String),
 }
 
 impl<'a> FromSql<'a> for SQLValue {

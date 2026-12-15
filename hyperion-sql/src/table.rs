@@ -4,7 +4,7 @@ use hyperion_core::schema::Schema;
 use serde::Deserialize;
 use serde::Serialize;
 
-use crate::stores::postgres::util::SQLError;
+use crate::error::SQLError;
 use crate::value_types::SQLValueType;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

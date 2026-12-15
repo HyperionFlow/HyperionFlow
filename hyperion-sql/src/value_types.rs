@@ -1,7 +1,7 @@
 use hyperion_value::{Value, ValueType};
 use serde::{Deserialize, Serialize};
 
-use crate::stores::postgres::util::SQLError;
+use crate::error::SQLError;
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Clone)]
 #[serde(rename_all = "snake_case")]

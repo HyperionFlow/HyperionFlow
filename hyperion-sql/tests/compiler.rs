@@ -165,7 +165,7 @@ mod expression_folder {
             "FROM SQL(users)
             |> FILTER SQL(age > 25)
             |> WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
-            |> AGGREGATE AVG(age) AS avg BY __WINDOW__
+            |> AGGREGATE AVG(age) AS avg BY lastname
             |> PROJECT avg
             INTO SQL(people)"
         );
@@ -196,7 +196,7 @@ mod expression_folder {
         assert_eq!(
             s,
             format!(
-                "INSERT INTO people (avg) SELECT AVG(age) AS avg FROM users WHERE (age > 25) AND (_processing_time >= $1 AND _processing_time <= $2)"
+                "INSERT INTO people (avg) SELECT AVG(age) AS avg FROM users WHERE (age > 25) AND (_processing_time >= $1 AND _processing_time <= $2) GROUP BY lastname"
             )
         )
     }

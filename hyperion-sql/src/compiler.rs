@@ -1,13 +1,16 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
-    expression::{BinExpOp, Escape, Identifier, Placeholder, UnExpOp, escape::StoreIdentifier},
+    expression::{
+        BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp, escape::StoreIdentifier,
+        expression::FieldReference,
+    },
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
 use indexmap::IndexMap;
 use tracing::{trace, warn};
 
-use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
+use crate::{database_type::DatabaseType, error::SQLError};
 
 #[derive(Debug)]
 pub struct SQLQuery {
@@ -201,7 +204,8 @@ impl AlgebraFolder for SQLQueryCompiler {
                 column: opt_column,
                 size: _,
             } => {
-                if let Some(column) = opt_column {
+                if let Some(FieldReference::Field(column)) = opt_column {
+                    let column = column.as_string();
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
@@ -231,7 +235,8 @@ impl AlgebraFolder for SQLQueryCompiler {
                 size: _,
                 unit: _,
             } => {
-                if let Some(column) = opt_column {
+                if let Some(FieldReference::Field(column)) = opt_column {
+                    let column = column.as_string();
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
@@ -280,7 +285,21 @@ impl AlgebraFolder for SQLQueryCompiler {
 
         input.project.insert(alias, Some(expr));
 
-        input.group_by = aggregate.group_by.columns.into_iter().map(|k| ).clone();
+        for field_reference in aggregate.group_by.columns.iter() {
+            match field_reference {
+                FieldReference::Field(field) => {
+                    if field.is_nested() {
+                        return Err(SQLError::InvalidNestedField(field.to_owned()));
+                    }
+
+                    input.group_by.push(Identifier::from(field.as_string()));
+                }
+                FieldReference::SystemField(system_field) => {
+                    return Err(SQLError::InvalidSystemField(system_field.to_owned()));
+                }
+            }
+        }
+
         Ok(input)
     }
 }
@@ -382,14 +401,9 @@ impl ExpressionFolder for SQLExpressionCompiler {
         }
     }
 
-    fn fold_nullary_expression(
-        &mut self,
-        op: &hyperion_lang::expression::NullExpOp,
-    ) -> Result<Self::Output, Self::Error> {
+    fn fold_nullary_expression(&mut self, op: &NullExpOp) -> Result<Self::Output, Self::Error> {
         match op {
-            hyperion_lang::expression::NullExpOp::CurrentTimestamp => {
-                Ok(SQLExpression::CurrentTimestamp)
-            }
+            NullExpOp::CurrentTimestamp => Ok(SQLExpression::CurrentTimestamp),
         }
     }
 
@@ -437,5 +451,25 @@ impl ExpressionFolder for SQLExpressionCompiler {
             left: Box::new(input_left),
             right: Box::new(input_right),
         })
+    }
+
+    fn fold_field_reference(
+        &mut self,
+        field_reference: &FieldReference,
+    ) -> Result<Self::Output, Self::Error> {
+        match field_reference {
+            FieldReference::Field(field) => {
+                if field.is_nested() {
+                    return Err(SQLError::InvalidNestedField(field.to_owned()));
+                }
+
+                Ok(SQLExpression::Identifier(Identifier::from(
+                    field.as_string(),
+                )))
+            }
+            FieldReference::SystemField(system_field) => {
+                return Err(SQLError::InvalidSystemField(system_field.to_owned()));
+            }
+        }
     }
 }

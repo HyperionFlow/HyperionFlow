@@ -10,12 +10,12 @@ use serde::Deserialize;
 use tracing::info;
 
 use crate::{
+    error::SQLError,
     query::QueryBuilder,
     record::Record,
     row_decoder::RowDecoder,
     stores::postgres::{
         client::PostgreSQLClient, config::PostgreSQLConfiguration, error::PostgreSQLError,
-        util::SQLError,
     },
     table::{Column, Table},
     value_types::SQLValueType,

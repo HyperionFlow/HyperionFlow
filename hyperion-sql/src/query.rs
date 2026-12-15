@@ -1,4 +1,4 @@
-use crate::{stores::postgres::util::SQLError, table::Column, value_types::SQLValueType};
+use crate::{error::SQLError, table::Column, value_types::SQLValueType};
 
 pub struct QueryBuilder {}
 
