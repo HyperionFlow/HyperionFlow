@@ -1,7 +1,35 @@
+use hyperion_value::Value;
+
 use crate::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     error::ASTError,
+    expression::{
+        BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp, expression::FieldReference,
+    },
 };
+
+pub trait ExpressionMutVisitor {
+    type Output;
+    type Error: From<ASTError>;
+
+    fn visit_escape(&mut self, escape: &mut Escape) -> Result<Self::Output, Self::Error>;
+    fn visit_literal(&mut self, literal: &mut Value) -> Result<Self::Output, Self::Error>;
+    fn visit_identifier(
+        &mut self,
+        identifier: &mut Identifier,
+    ) -> Result<Self::Output, Self::Error>;
+    fn visit_field_reference(
+        &mut self,
+        field_reference: &mut FieldReference,
+    ) -> Result<Self::Output, Self::Error>;
+    fn visit_placeholder(
+        &mut self,
+        placeholder: &mut Placeholder,
+    ) -> Result<Self::Output, Self::Error>;
+    fn visit_nullary(&mut self, nullary: &mut NullExpOp) -> Result<Self::Output, Self::Error>;
+    fn visit_unary(&mut self, nullary: &mut UnExpOp) -> Result<Self::Output, Self::Error>;
+    fn visit_binary(&mut self, binary: &mut BinExpOp) -> Result<Self::Output, Self::Error>;
+}
 
 pub trait AlgebraVisitor {
     type Output;

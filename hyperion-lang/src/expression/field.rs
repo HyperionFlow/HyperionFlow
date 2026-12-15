@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use pest::iterators::Pair;
 
 use crate::{ast::FromPair, error::ASTError, expression::Identifier, parser::Rule};
@@ -5,6 +7,20 @@ use crate::{ast::FromPair, error::ASTError, expression::Identifier, parser::Rule
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     fields: Vec<Identifier>,
+}
+
+impl Display for Field {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.as_string())
+    }
+}
+
+impl From<Identifier> for Field {
+    fn from(value: Identifier) -> Self {
+        Self {
+            fields: vec![value],
+        }
+    }
 }
 
 impl From<&str> for Field {
@@ -30,7 +46,6 @@ impl Field {
 
 impl<'i> FromPair<'i> for Field {
     fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
-        dbg!(&pair);
         match pair.as_rule() {
             Rule::IDENTIFIER => Ok(Self {
                 fields: vec![Identifier::from(
@@ -41,7 +56,6 @@ impl<'i> FromPair<'i> for Field {
                 let mut parts = Vec::new();
 
                 for inner in pair.into_inner() {
-                    dbg!(&inner);
                     let identifier = Identifier::from_pair(inner)?;
                     parts.push(identifier);
                 }

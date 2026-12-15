@@ -1,13 +1,13 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     expression::{
-        BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp, escape::StoreIdentifier,
-        expression::FieldReference,
+        BinExpOp, Escape, Identifier, NullExpOp, Placeholder, SystemField, UnExpOp,
+        escape::StoreIdentifier, expression::FieldReference,
     },
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
-use indexmap::IndexMap;
+use indexmap::{Equivalent, IndexMap};
 use tracing::{trace, warn};
 
 use crate::{database_type::DatabaseType, error::SQLError};
@@ -295,6 +295,9 @@ impl AlgebraFolder for SQLQueryCompiler {
                     input.group_by.push(Identifier::from(field.as_string()));
                 }
                 FieldReference::SystemField(system_field) => {
+                    if system_field.eq(&SystemField::Window) {
+                        continue;
+                    }
                     return Err(SQLError::InvalidSystemField(system_field.to_owned()));
                 }
             }

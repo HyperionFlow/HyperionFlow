@@ -18,8 +18,8 @@ pub enum SQLError {
     Custom(String),
 
     // Compile specific errors
-    #[error("SQL compiler doesn't support parsing system fields")]
+    #[error("SQL compiler doesn't support parsing system fields ({0})")]
     InvalidSystemField(SystemField),
-    #[error("SQL compiler doesn't support parsing nested fields")]
+    #[error("SQL compiler doesn't support parsing nested fields ({0})")]
     InvalidNestedField(Field),
 }

@@ -70,13 +70,6 @@ pub enum Processor {
     #[cfg(feature = "cypher")]
     Neo4j(RuntimeProcessor<Neo4jProcessor>),
 }
-pub fn test(config: ProcessorConfigType) -> RuntimeProcessor<Box<dyn StoreProcessor>> {
-    match config {
-        ProcessorConfigType::Postgres(postgre_sqlprocessor_configuration) => RuntimeProcessor::n,
-        ProcessorConfigType::Mongodb(mongo_dbprocessor_configuration) => todo!(),
-        ProcessorConfigType::Neo4j(neo4j_processor_configuration) => todo!(),
-    }
-}
 
 impl Processor {
     pub fn to_runnable(self) -> Box<dyn Runnable<Output = Result<(), EngineError>>> {

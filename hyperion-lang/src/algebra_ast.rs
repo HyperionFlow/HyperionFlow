@@ -3,17 +3,10 @@ use pest::iterators::Pair;
 use tracing::trace;
 
 use crate::{
-    algebra::{
-        Aggregate, Algebra, Filter, Print, Project, Scan, Window, algebra::UnaryAlgebra,
-        window::TimeUnit,
-    },
+    algebra::{Aggregate, Algebra, Filter, Print, Project, Scan, Window, algebra::UnaryAlgebra},
     arena_tree::{ArenaTree, Ref},
-    ast::FromPair,
     error::ASTError,
-    expression::Identifier,
-    expression_ast::LogicalExpression,
     folder::AlgebraFolder,
-    parser::Rule,
     visitor::{AlgebraMutVisitor, AlgebraVisitor},
 };
 

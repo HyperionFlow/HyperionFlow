@@ -18,6 +18,5 @@ mod pipeline {
 
         let ast = ast.unwrap();
         let plan = ast.plan();
-        dbg!(&plan);
     }
 }

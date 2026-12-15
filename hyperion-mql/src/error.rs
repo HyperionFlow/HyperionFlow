@@ -1,14 +1,23 @@
 use hyperion_core::components::store::error::StoreError;
+use hyperion_lang::{error::ASTError, expression::SystemField};
 use thiserror::Error;
 
-use crate::compiler::MQLError;
+#[derive(Debug, Error)]
+pub enum MQLError {
+    #[error("{0}")]
+    ASTError(#[from] ASTError),
+    #[error("{0}")]
+    Custom(String),
+
+    // Compiler specific errors
+    #[error("MQL compiler doesn't support parsing system field ({0})")]
+    InvalidSystemField(SystemField),
+}
 
 #[derive(Debug, Error)]
 pub enum MongoDBError {
     #[error("{0}")]
-    MQLE(#[from] MQLError),
-    #[error("{0}")]
-    MQLError(String),
+    MQLError(#[from] MQLError),
     #[error("{0}")]
     AggregateError(String),
     #[error("{0}")]
@@ -22,8 +31,7 @@ pub enum MongoDBError {
 impl Into<StoreError> for MongoDBError {
     fn into(self) -> StoreError {
         match self {
-            MongoDBError::MQLE(error) => StoreError::Custom(error.to_string()),
-            MongoDBError::MQLError(error) => StoreError::Custom(error),
+            MongoDBError::MQLError(error) => StoreError::Custom(error.to_string()),
             MongoDBError::AggregateError(error) => StoreError::Custom(error),
             MongoDBError::ConnectionError(error) => StoreError::ConnectionError(error),
             MongoDBError::InsertError(error) => StoreError::WriteError(error),

@@ -31,7 +31,6 @@ impl FieldReference {
 
 impl<'i> FromPair<'i> for FieldReference {
     fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
-        dbg!(&pair);
         match pair.as_rule() {
             Rule::IDENTIFIER | Rule::FIELD_REFERENCE => {
                 Ok(FieldReference::Field(Field::from_pair(pair)?))

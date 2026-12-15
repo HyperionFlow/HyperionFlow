@@ -178,6 +178,20 @@ impl ExpressionFolder for CypherExpressionCompiler {
         Ok(CypherExpression::Identifier(target.to_owned()))
     }
 
+    fn fold_field_reference(
+        &mut self,
+        field_reference: &hyperion_lang::expression::expression::FieldReference,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
+
+    fn fold_placeholder(
+        &mut self,
+        placeholder: &hyperion_lang::expression::Placeholder,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
+
     fn fold_nullary_expression(
         &mut self,
         op: &hyperion_lang::expression::NullExpOp,
@@ -229,12 +243,5 @@ impl ExpressionFolder for CypherExpressionCompiler {
             left: Box::new(input_left),
             right: Box::new(input_right),
         })
-    }
-
-    fn fold_placeholder(
-        &mut self,
-        placeholder: &hyperion_lang::expression::Placeholder,
-    ) -> Result<Self::Output, Self::Error> {
-        todo!()
     }
 }
