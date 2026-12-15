@@ -14,7 +14,7 @@ use crate::{
     algebra_ast::LogicalPlan,
     ast::FromPair,
     error::ASTError,
-    expression::{Identifier, escape::StoreIdentifier},
+    expression::{Identifier, escape::StoreIdentifier, expression::FieldReference},
     parser::{LangParser, Rule},
 };
 
@@ -61,7 +61,7 @@ impl<'i> FromPair<'i> for Operator {
                 let unit = inner.next().unwrap();
                 let size = Integer::from(size.parse::<i64>().unwrap());
                 Operator::Window(Window::TumbleWindow {
-                    column: Some(Identifier::from_pair(column)?),
+                    column: Some(FieldReference::from_pair(column)?),
                     size,
                     unit: TimeUnit::from_pair(unit)?,
                 })

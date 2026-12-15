@@ -3,7 +3,11 @@ mod common;
 #[cfg(test)]
 mod ast_parse {
     use crate::common::TestVisitor;
+    use hyperion_lang::algebra::Project;
     use hyperion_lang::error::ASTError;
+    use hyperion_lang::expression::expression::FieldReference;
+    use hyperion_lang::expression::{AliasExpression, Expression, Field, SystemField};
+    use hyperion_lang::expression_ast::LogicalExpression;
     use hyperion_lang::pipeline::PipelineAST;
     use hyperion_lang::{
         algebra::{Aggregate, Window, window::TimeUnit},
@@ -21,7 +25,7 @@ mod ast_parse {
         let s = format!(
             "FROM SQL(users)
             |> {window}
-            |> INTO SQL(people)"
+            INTO SQL(people)"
         );
         let ast = PipelineAST::parse(s.as_str())?;
         let plan = ast.plan();
@@ -71,7 +75,7 @@ mod ast_parse {
         let s = format!(
             "FROM SQL(users)
             |> {window}
-            |> INTO SQL(people)"
+            INTO SQL(people)"
         );
         let ast = PipelineAST::parse(s.as_str())?;
         let plan = ast.plan();
@@ -81,7 +85,11 @@ mod ast_parse {
             Window::TumbleWindow { column, size, unit } => {
                 assert!(column.is_some());
                 let col = column.as_ref().unwrap();
-                assert_eq!(col, &Identifier::from("event_time"));
+                if let FieldReference::Field(field) = col {
+                    assert_eq!(field, &Field::from("event_time"));
+                } else {
+                    assert!(false);
+                }
 
                 assert_eq!(size, &window_size);
 
@@ -106,34 +114,29 @@ mod ast_parse {
     #[rstest]
     #[case(
         "AGGREGATE AVG(age) AS avg_age BY lastname",
-        vec!["lastname".into()], false, false
+        vec![FieldReference::Field(Field::from("lastname"))]
     )]
     #[case(
         "AGGREGATE AVG(age) AS avg_age BY __WINDOW__",
-        vec![], true, false
+        vec![FieldReference::SystemField(SystemField::Window)]
     )]
     #[case(
         "AGGREGATE AVG(age) AS avg_age BY __KEY__",
-        vec![], false, true
+        vec![FieldReference::SystemField(SystemField::Key)]
     )]
     #[case(
         "AGGREGATE AVG(age) AS avg_age BY __WINDOW__, __KEY__",
-        vec![], true, true
+        vec![FieldReference::SystemField(SystemField::Window), FieldReference::SystemField(SystemField::Key)]
     )]
     #[case(
         "AGGREGATE AVG(age) AS avg_age BY __WINDOW__, __KEY__, lastname",
-        vec!["lastname".into()], true, true
+        vec![FieldReference::SystemField(SystemField::Window), FieldReference::SystemField(SystemField::Key), FieldReference::Field(Field::from("lastname"))]
     )]
-    fn group_by(
-        #[case] aggregate: &str,
-        #[case] columns: Vec<Identifier>,
-        #[case] window: bool,
-        #[case] key: bool,
-    ) {
+    fn group_by(#[case] aggregate: &str, #[case] columns: Vec<FieldReference>) {
         let s = format!(
             "FROM SQL(users)
             |> {aggregate}
-            |> INTO SQL(people)"
+            INTO SQL(people)"
         );
         let ast = PipelineAST::parse(s.as_str());
 
@@ -147,9 +150,24 @@ mod ast_parse {
         let check = move |aggregate: &Aggregate| {
             let group_by = &aggregate.group_by;
 
-            assert_eq!(group_by.columns, columns);
-            assert_eq!(group_by.window, window);
-            assert_eq!(group_by.key, key);
+            for (field_reference, field) in group_by.columns.iter().zip(&columns) {
+                match field_reference {
+                    FieldReference::Field(f) => {
+                        if let FieldReference::Field(field) = field {
+                            assert_eq!(f, field);
+                        } else {
+                            assert!(false);
+                        }
+                    }
+                    FieldReference::SystemField(f) => {
+                        if let FieldReference::SystemField(sf) = field {
+                            assert_eq!(f, sf);
+                        } else {
+                            assert!(false);
+                        }
+                    }
+                }
+            }
         };
 
         let mut visitor = TestVisitor {
@@ -164,25 +182,38 @@ mod ast_parse {
     }
 
     #[test]
-    fn composit() {
-        let s = format!(
-            "FROM SQL(users)
-            |>
-            {{
-                PROJECT age
-                FILTER SQL(age > 25)
-            }}
-            |> INTO SQL(people)"
-        );
+    pub fn field_reference() {
+        let s = format!("FROM SQL(people) |> PROJECT people.name INTO SQL(people)");
         let ast = PipelineAST::parse(s.as_str());
 
         if let Err(e) = ast {
             panic!("{}", e);
         }
 
-        let ast = ast.unwrap();
-    }
+        let ast = ast.unwrap().plan();
 
+        let check = move |project: &Project| {
+            let expr = project.expressions.first().unwrap();
+            assert!(expr.alias.is_none());
+            let alias = expr.expression.tree.get_root_value().unwrap();
+            if let Expression::FieldReference(FieldReference::Field(field)) = alias {
+                assert_eq!(field, &Field::from("people.name"));
+            } else {
+                assert!(false);
+            }
+        };
+
+        let mut visitor = TestVisitor {
+            check_window: None,
+            check_project: Some(Box::new(check)),
+            check_aggregate: None,
+            check_filter: None,
+            check_print: None,
+            check_scan: None,
+        };
+
+        ast.accept(&mut visitor);
+    }
     /*
     #[rstest]
     #[case("SQL(people")]

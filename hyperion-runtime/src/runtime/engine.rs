@@ -20,7 +20,7 @@ use crate::{
     runtime::{
         runnable::ToRunnable,
         runtime_compiler::RuntimeCompiler,
-        runtime_visitor::RuntimeVisitor,
+        runtime_visitor::RuntimeAlgebraVisitor,
         thread_manager::{ThreadManager, ThreadManagerError},
         tick_event_multiplexer::RuntimeEventTickMultiplexer,
         tick_generator::RuntimeTickGenerator,
@@ -119,7 +119,7 @@ impl Engine {
         let mut plan = pipeline.plan();
 
         trace!("Processing logical plan");
-        let res = plan.accept_mut(&mut RuntimeVisitor::default());
+        let res = plan.accept_mut(&mut RuntimeAlgebraVisitor::default());
         if let Err(e) = res {
             error!(error = %e, "Unable to mutate logical plan");
             exit(1);

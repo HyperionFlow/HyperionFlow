@@ -1,4 +1,7 @@
-use hyperion_core::validatable::{Validatable, ValidationError};
+use hyperion_core::{
+    components::store::processor::StoreProcessor,
+    validatable::{Validatable, ValidationError},
+};
 
 use serde::Deserialize;
 

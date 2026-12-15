@@ -174,8 +174,22 @@ impl ExpressionFolder for CypherExpressionCompiler {
         Ok(CypherExpression::Literal(literal.to_owned()))
     }
 
-    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
+    fn fold_identifier(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Identifier(target.to_owned()))
+    }
+
+    fn fold_field_reference(
+        &mut self,
+        field_reference: &hyperion_lang::expression::expression::FieldReference,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
+
+    fn fold_placeholder(
+        &mut self,
+        placeholder: &hyperion_lang::expression::Placeholder,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
     }
 
     fn fold_nullary_expression(
@@ -229,12 +243,5 @@ impl ExpressionFolder for CypherExpressionCompiler {
             left: Box::new(input_left),
             right: Box::new(input_right),
         })
-    }
-
-    fn fold_placeholder(
-        &mut self,
-        placeholder: &hyperion_lang::expression::Placeholder,
-    ) -> Result<Self::Output, Self::Error> {
-        todo!()
     }
 }

@@ -21,6 +21,13 @@ impl<'i> FromPair<'i> for AliasExpression {
                     alias: None,
                 }
             }
+            Rule::FIELD_REFERENCE => {
+                let expr_ast = LogicalExpression::parse_pair(pair)?;
+                AliasExpression {
+                    expression: expr_ast,
+                    alias: None,
+                }
+            }
             Rule::expr_alias => {
                 let mut inner = pair.into_inner();
                 let project_expr = inner.next().unwrap();
