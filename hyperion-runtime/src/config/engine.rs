@@ -12,6 +12,9 @@ pub struct EngineConfig {
 
     #[serde(skip, default = "EngineConfig::default_channel_size")]
     pub channel_size: usize,
+
+    #[serde(skip, default = "EngineConfig::default_tick_sleep_time_nanos")]
+    pub tick_sleep_time_nanos: u64,
 }
 
 impl Default for EngineConfig {
@@ -20,6 +23,7 @@ impl Default for EngineConfig {
             config_path: Self::get_config_path(),
             checkpoint_path: Self::get_checkpoint_path(),
             channel_size: Self::default_channel_size(),
+            tick_sleep_time_nanos: Self::default_tick_sleep_time_nanos(),
         }
     }
 }
@@ -42,5 +46,9 @@ impl EngineConfig {
 
     pub fn default_channel_size() -> usize {
         10
+    }
+
+    pub fn default_tick_sleep_time_nanos() -> u64 {
+        100
     }
 }

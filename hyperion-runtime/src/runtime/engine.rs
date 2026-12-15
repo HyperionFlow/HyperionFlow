@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf, process::exit};
+use std::{fs, path::PathBuf, process::exit, time::Duration};
 
 use hyperion_core::{
     components::{
@@ -159,7 +159,10 @@ impl Engine {
 
         let task_source_channel = DuplexSyncChannel::new(task_source_sender, event_receiver);
 
-        let tick_generator = RuntimeTickGenerator::new(vec![timestamp_sender]);
+        let tick_generator = RuntimeTickGenerator::new(
+            vec![timestamp_sender],
+            Duration::from_nanos(self.config.tick_sleep_time_nanos),
+        );
         runnables.push(("TICK_GENERATOR".to_string(), tick_generator.to_runnable()));
 
         let multiplexer = RuntimeEventTickMultiplexer::new(

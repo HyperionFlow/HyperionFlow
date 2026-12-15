@@ -1,4 +1,6 @@
-use hyperion_core::components::{component::Component, tick_generator::TickGeneratorComponent};
+use hyperion_core::components::{
+    component::Component, tick_generator::TimestampGeneratorComponent,
+};
 use hyperion_value::Timestamp;
 
 use crate::{
@@ -9,7 +11,7 @@ use crate::{
     },
 };
 
-pub type RuntimeTickGenerator = TickGeneratorComponent<ChannelSender<Timestamp>>;
+pub type RuntimeTickGenerator = TimestampGeneratorComponent<ChannelSender<Timestamp>>;
 
 impl Runnable for RuntimeTickGenerator {
     type Output = Result<(), EngineError>;
