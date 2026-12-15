@@ -1,4 +1,7 @@
-use hyperion_core::validatable::{Validatable, ValidationError};
+use hyperion_core::{
+    components::store::processor::StoreProcessor,
+    validatable::{Validatable, ValidationError},
+};
 
 use serde::Deserialize;
 
@@ -66,6 +69,13 @@ pub enum Processor {
     Mongodb(RuntimeProcessor<MongoDBProcessor>),
     #[cfg(feature = "cypher")]
     Neo4j(RuntimeProcessor<Neo4jProcessor>),
+}
+pub fn test(config: ProcessorConfigType) -> RuntimeProcessor<Box<dyn StoreProcessor>> {
+    match config {
+        ProcessorConfigType::Postgres(postgre_sqlprocessor_configuration) => RuntimeProcessor::n,
+        ProcessorConfigType::Mongodb(mongo_dbprocessor_configuration) => todo!(),
+        ProcessorConfigType::Neo4j(neo4j_processor_configuration) => todo!(),
+    }
 }
 
 impl Processor {

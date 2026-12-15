@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     expression::{BinExpOp, Escape, Identifier, Placeholder, UnExpOp, escape::StoreIdentifier},
@@ -282,7 +280,7 @@ impl AlgebraFolder for SQLQueryCompiler {
 
         input.project.insert(alias, Some(expr));
 
-        input.group_by = aggregate.group_by.columns.clone();
+        input.group_by = aggregate.group_by.columns.into_iter().map(|k| ).clone();
         Ok(input)
     }
 }
@@ -371,7 +369,7 @@ impl ExpressionFolder for SQLExpressionCompiler {
         Ok(SQLExpression::Literal(literal.clone()))
     }
 
-    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
+    fn fold_identifier(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
     }
 

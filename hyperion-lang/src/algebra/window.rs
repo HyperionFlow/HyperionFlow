@@ -1,7 +1,12 @@
 use hyperion_value::Integer;
 use pest::iterators::Pair;
 
-use crate::{ast::FromPair, error::ASTError, expression::identifier::Identifier, parser::Rule};
+use crate::{
+    ast::FromPair,
+    error::ASTError,
+    expression::{expression::FieldReference, identifier::Identifier},
+    parser::Rule,
+};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum TimeUnit {
@@ -31,14 +36,14 @@ pub enum Window {
     ///
     /// `size`: Number of events per window
     CountWindow {
-        column: Option<Identifier>,
+        column: Option<FieldReference>,
         size: Integer,
     },
     /// `column`: Target time column
     ///
     /// `size`: Time interval size of window in seconds
     TumbleWindow {
-        column: Option<Identifier>,
+        column: Option<FieldReference>,
         size: Integer,
         unit: TimeUnit,
     },

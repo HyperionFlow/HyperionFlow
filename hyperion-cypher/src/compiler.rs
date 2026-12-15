@@ -174,7 +174,7 @@ impl ExpressionFolder for CypherExpressionCompiler {
         Ok(CypherExpression::Literal(literal.to_owned()))
     }
 
-    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
+    fn fold_identifier(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Identifier(target.to_owned()))
     }
 

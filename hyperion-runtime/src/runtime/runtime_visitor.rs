@@ -1,7 +1,8 @@
 use hyperion_lang::{
-    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window, group_by::GroupByKey},
     expression::{AliasExpression, Expression, Identifier, NullExpOp, Placeholder},
     expression_ast::LogicalExpression,
+    keyword::Keyword,
     visitor::AlgebraMutVisitor,
 };
 
@@ -20,6 +21,20 @@ pub struct RuntimeVisitor {
     has_time_window: bool,
     window_begin_column: &'static str,
     window_end_column: &'static str,
+}
+
+impl RuntimeVisitor {
+    fn parse_key(key: GroupByKey) -> Identifier {
+        match key {
+            GroupByKey::Identifier(identifier) => identifier,
+            GroupByKey::Keyword(keyword) => match keyword {
+                Keyword::Window => Identifier::from("window"),
+                Keyword::Key => Identifier::from("_key"),
+                Keyword::ProcessingTime => Identifier::from("_processing_time"),
+                Keyword::IngestionTime => Identifier::from("_ingestion_time"),
+            },
+        }
+    }
 }
 
 impl Default for RuntimeVisitor {

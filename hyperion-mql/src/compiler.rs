@@ -406,7 +406,7 @@ impl ExpressionFolder for MQLExpressionCompiler {
         Ok(index)
     }
 
-    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
+    fn fold_identifier(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         let expr = MQLExpression::Identifier(target.clone());
         let index = self.expr.tree.add(expr);
 

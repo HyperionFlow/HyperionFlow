@@ -39,6 +39,7 @@ impl From<String> for Identifier {
 
 impl<'i> FromPair<'i> for Identifier {
     fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
+        dbg!(&pair);
         match pair.as_rule() {
             Rule::IDENTIFIER => Ok(Self {
                 inner: pair.as_str().to_string(),

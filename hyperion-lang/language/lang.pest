@@ -9,11 +9,11 @@ MQL_IDENTIFIER = @{ "MQL" }
 CYPHER_IDENTIFIER = @{ "CYPHER" }
 STORE_IDENTIFIER = _{ SQL_IDENTIFIER | MQL_IDENTIFIER | CYPHER_IDENTIFIER }
 
-/// Target type. Allows for the definition of a target of a valid format.
+/// Identifier type. Allows for the definition of an identifier of a valid format.
 /// This can be fields, table / collections names etc.
-/// A target can for example have the format `_users` or `something_0`
+/// An identifier can for example have the format `_users` or `something_0`
 IDENTIFIER = @{ "_"* ~ ASCII_ALPHA+ ~ ( ASCII_ALPHANUMERIC | "_" )* }
-QUALIFIED_IDENTIFIER = { IDENTIFIER ~ ("." ~ IDENTIFIER)* }
+FIELD_REFERENCE = { IDENTIFIER ~ ("." ~ IDENTIFIER)* }
 
 PLACEHOLDER = @{ "$" ~ IDENTIFIER }
 
@@ -83,7 +83,7 @@ from = { "FROM" ~ STORE_IDENTIFIER ~ "(" ~ IDENTIFIER ~ ")" }
 ///
 /// Example: `PROJECT name, age`
 project = { "PROJECT" ~ project_clause ~ ("," ~ project_clause)* }
-project_clause = { expr_alias | IDENTIFIER }
+project_clause = { expr_alias | FIELD_REFERENCE }
 expr_alias = { expr ~ "AS" ~ IDENTIFIER }
 
 /// The filter operation. Allows for the filtering of data
@@ -101,14 +101,14 @@ count_window = { "COUNT(" ~ ("size=" ~ INTEGER) ~ ")" }
 /// The tumble window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set over a time range
 ///
 /// Example: `WINDOW TUMBLE(col=event_time, size=1 SECONDS)`
-tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER ~ TIME_UNIT)  ~ ")" }
+tumble_window = { "TUMBLE(" ~ ("col=" ~ FIELD_REFERENCE )? ~ "," ~ ("size=" ~ INTEGER ~ TIME_UNIT)  ~ ")" }
 
 /// The aggregation operation. Allows for the aggregation of data over a group
 ///
 /// Example: `AGGREGATE SUM(age) AS sum BY lastname`
 aggregate = { "AGGREGATE" ~ expr_alias ~ "BY" ~ aggregate_by_clause }
 
-aggregate_by_clause = { (WINDOW_KEYWORD | KEY_KEYWORD | IDENTIFIER) ~ ("," ~ (WINDOW_KEYWORD | KEY_KEYWORD | IDENTIFIER))* }
+aggregate_by_clause = { (WINDOW_KEYWORD | KEY_KEYWORD | FIELD_REFERENCE) ~ ("," ~ (WINDOW_KEYWORD | KEY_KEYWORD | FIELD_REFERENCE))* }
 
 /**************************
 EXPRESSION DEFINITIONS
@@ -119,6 +119,7 @@ expr = { escaper
     | math_functions
     | boolean_functions
     | VALUE
+    | FIELD_REFERENCE
     | IDENTIFIER
 }
 

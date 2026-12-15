@@ -5,14 +5,18 @@ use crate::{
     arena_tree::{ArenaTree, Ref},
     ast::FromPair,
     error::ASTError,
-    expression::{Escape, Expression, Identifier, Placeholder, UnExpOp},
+    expression::{
+        Escape, Expression, Identifier, Placeholder,
+        UnExpOp::{self, Exp},
+        expression::FieldReference,
+    },
     folder::ExpressionFolder,
     parser::{LangParser, Rule},
 };
 
 #[derive(Debug, Default, Clone)]
 pub struct LogicalExpression {
-    tree: ArenaTree<Expression>,
+    pub tree: ArenaTree<Expression>,
 }
 
 impl From<Expression> for LogicalExpression {
@@ -79,8 +83,12 @@ impl LogicalExpression {
                 self.tree.add(placeholder)
             }
             Rule::IDENTIFIER => {
-                let target = Expression::Identifier(Identifier::from_pair(expr)?);
-                self.tree.add(target)
+                let identifier = Expression::Identifier(Identifier::from_pair(expr)?);
+                self.tree.add(identifier)
+            }
+            Rule::FIELD_REFERENCE => {
+                let field_reference = Expression::FieldReference(FieldReference::from_pair(expr)?);
+                self.tree.add(field_reference)
             }
             // Primitive types
             Rule::FLOAT | Rule::INTEGER | Rule::BOOL | Rule::TEXT | Rule::VALUE => {
@@ -129,9 +137,10 @@ impl LogicalExpression {
     ) -> Result<E::Output, E::Error> {
         if let Some(expr) = self.tree.get(index) {
             match expr {
+                Expression::FieldReference(reference) => folder.fold_field_reference(reference),
                 Expression::Literal(literal) => folder.fold_literal(literal),
                 Expression::Escape(escape) => folder.fold_escape(escape),
-                Expression::Identifier(target) => folder.fold_target(target),
+                Expression::Identifier(target) => folder.fold_identifier(target),
                 Expression::Placeholder(placeholder) => folder.fold_placeholder(placeholder),
                 Expression::Nullary { op } => folder.fold_nullary_expression(op),
                 Expression::UnaryExpression { op, expr: value } => {

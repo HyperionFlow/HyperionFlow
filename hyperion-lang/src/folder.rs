@@ -3,7 +3,9 @@ use hyperion_value::Value;
 use crate::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     error::ASTError,
-    expression::{BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp},
+    expression::{
+        BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp, expression::FieldReference,
+    },
 };
 
 /// The AlgebraFolder trait.
@@ -69,9 +71,16 @@ pub trait ExpressionFolder {
     /// The `Literal` is a leaf node expression.
     fn fold_literal(&mut self, literal: &Value) -> Result<Self::Output, Self::Error>;
 
-    /// Fold of the [`Expression::Target`] type.
-    /// The `Target` is a leaf node expression.
-    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error>;
+    /// Fold of the [`Expression::Identifier`] type.
+    /// The `Identifier` is a leaf node expression.
+    fn fold_identifier(&mut self, identifier: &Identifier) -> Result<Self::Output, Self::Error>;
+
+    /// Fold of the [`Expression::FieldReference`] type.
+    /// The `FieldReference` is a leaf node expression.
+    fn fold_field_reference(
+        &mut self,
+        field_reference: &FieldReference,
+    ) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Placeholder`] type.
     /// The `Placeholder` is a leaf node expression
