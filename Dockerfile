@@ -1,5 +1,5 @@
 # Hyperion building stage
-FROM rust:1.99 AS builder
+FROM rust:1.100.1 AS builder
 
 WORKDIR /hyperion
 
