@@ -1,5 +1,5 @@
 use thiserror::Error;
-use tracing::{error, info, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 
 use crate::{
     batch::{Batch, BatchId},
@@ -129,7 +129,7 @@ where
                 continue;
             }
 
-            trace!("Fetched {} items", batch.len());
+            debug!("Fetched {} items", batch.len());
 
             let (batch, errors): (Vec<_>, Vec<_>) = batch
                 .into_iter()

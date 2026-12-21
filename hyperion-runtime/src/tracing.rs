@@ -1,11 +1,13 @@
+use tracing::Level;
 use tracing_subscriber::{EnvFilter, Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
-pub fn init_tracing() {
+pub fn init_tracing(level: Level) {
     // Default to 'info', but allow overrides via RUST_LOG (e.g., RUST_LOG=debug cargo run)
     let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        EnvFilter::new(
-            "hyperion_core=trace,hyperion_runtime=trace,hyperion_kafka=trace,hyperion_sql=trace",
-        )
+        EnvFilter::new(format!(
+            "hyperion_core={},hyperion_runtime={},hyperion_kafka={},hyperion_sql={}",
+            level, level, level, level,
+        ))
     });
 
     // Check if we want JSON logs (good for production) or pretty logs (good for local dev)
