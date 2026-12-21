@@ -7,7 +7,7 @@ use hyperion_core::{
 use hyperion_value::Bytes;
 use postgres::{Statement, types::ToSql};
 use serde::Deserialize;
-use tracing::info;
+use tracing::{debug, info};
 
 use crate::{
     error::SQLError,
@@ -135,6 +135,7 @@ impl StoreWriter for PostgreSQLWriter {
     }
 
     fn write_batch(&mut self, items: Vec<DataMessage>) -> Result<(), StoreError> {
+        debug!("Writing batch: {} items", items.len());
         items.into_iter().for_each(|item| self.write(item).unwrap());
         Ok(())
     }

@@ -28,4 +28,6 @@ FROM builder AS runner
 COPY --from=builder /hyperion/target/release/hyperion-runtime /hyperion-runtime
 
 ENV CONFIG_FILE=""
-CMD ["/bin/bash", "-c", "exec /hyperion-runtime --config-file ${CONFIG_FILE}"]
+ENV LOG_LEVEL=""
+
+CMD ["/bin/bash", "-c", "exec /hyperion-runtime --config-file ${CONFIG_FILE} --log-level ${LOG_LEVEL}"]

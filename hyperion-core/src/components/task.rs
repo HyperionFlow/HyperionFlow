@@ -100,6 +100,8 @@ where
 
         trace!("Starting event loop");
         loop {
+            let mut is_event = false;
+
             if self.ctx.is_shutdown() {
                 info!("Shutting down");
                 break;
@@ -131,6 +133,7 @@ where
                     EventMessage::Record(record_event_message) => {
                         latest_event = Some(record_event_message.clone());
                         position = Some(record_event_message.position.clone());
+                        is_event = true;
                         self.trigger
                             .on_event(record_event_message.as_event_record())
                     }
@@ -176,25 +179,24 @@ where
 
                     self.trigger.reset();
 
-                    trace!(
-                        "Sending event message to sink. Current message queue {}",
-                        self.target_channel.current_sending_queue()
-                    );
-                    if let Err(e) = self
-                        .target_channel
-                        .send(vec![latest_event.clone().unwrap()])
-                    {
-                        error!(error = %e, "Error while sending event message");
-                        break;
-                    }
-                    trace!("Finished sending event message to target");
+                    if let Some(event) = latest_event.clone() {
+                        trace!(
+                            "Sending event message to sink. Current message queue {}",
+                            self.target_channel.current_sending_queue()
+                        );
+                        if let Err(e) = self.target_channel.send(vec![event]) {
+                            error!(error = %e, "Error while sending event message");
+                            break;
+                        }
+                        trace!("Finished sending event message to target");
 
-                    trace!(
-                        "Receiving control message from sink. Current message queue {}",
-                        self.target_channel.current_receiving_queue()
-                    );
-                    let res = self.target_channel.receive();
-                    trace!(control = ?res)
+                        trace!(
+                            "Receiving control message from sink. Current message queue {}",
+                            self.target_channel.current_receiving_queue()
+                        );
+                        let res = self.target_channel.receive();
+                        trace!(control = ?res)
+                    }
                 }
             }
 
@@ -202,9 +204,11 @@ where
                 "Sending control message to source. Current message queue {}",
                 self.source_channel.current_sending_queue()
             );
-            if let Err(e) = self.source_channel.send(ControlMessage::ACK) {
-                error!(error = %e, "Error sending control message");
-                break;
+            if is_event {
+                if let Err(e) = self.source_channel.send(ControlMessage::ACK) {
+                    error!(error = %e, "Error sending control message");
+                    break;
+                }
             }
             trace!("Finished sending control message to source");
         }

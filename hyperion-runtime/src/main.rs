@@ -12,9 +12,9 @@ use tracing::{debug, error, info};
 fn main() -> Result<(), EngineError> {
     let args = Args::parse();
 
-    init_tracing();
+    init_tracing(args.log_level);
 
-    debug!("Initializing engine");
+    debug!("Initializing Hyperion Engine");
     let mut engine = Engine::init();
 
     info!("Loading configuration file {}", args.config_file);
