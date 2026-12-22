@@ -196,11 +196,11 @@ impl Trigger for ContiniousTrigger {
         &mut self,
         _event: EventRecord<'event>,
     ) -> Result<TriggerAction, TriggerError> {
+        let lower = *_event.ingestion_time;
+        let mut upper = lower.clone();
+        upper.delay(1);
         Ok(TriggerAction::Fire(ProcessMessage {
-            data: TimeRange {
-                lower: *_event.ingestion_time,
-                upper: *_event.ingestion_time,
-            },
+            data: TimeRange { lower, upper },
             operation: Operation::Range,
         }))
     }

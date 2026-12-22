@@ -8,6 +8,7 @@ use hyperion_core::{
     schema::Schema,
     validatable::{Validatable, ValidationError},
 };
+use hyperion_lang::scan_mode::ScanMode;
 use serde::Deserialize;
 
 use crate::runtime::processor::RuntimeProcessor;
@@ -23,6 +24,7 @@ use crate::{
         task::RuntimeTask,
     },
 };
+use hyperion_sql::compiler::SystemFieldResolver;
 
 #[cfg(feature = "cypher")]
 use hyperion_cypher::processor::Neo4jProcessor;
@@ -52,12 +54,11 @@ impl TaskConfig {
         schema: &Schema,
         channel: DuplexSyncChannel<ControlMessage, ProcessMessage>,
         config: ProcessorConfig,
+        scan_mode: ScanMode,
     ) -> Result<Processor, EngineError> {
         match config.config_type {
             #[cfg(feature = "sql")]
             ProcessorConfigType::Postgres(config) => {
-                use hyperion_sql::compiler::SystemFieldResolver;
-
                 let processor = PostgreSQLProcessor::connect(
                     config,
                     build_context.logical_plan,
@@ -67,6 +68,7 @@ impl TaskConfig {
                         "_ingestion_time".to_string(),
                         "_processing_time".to_string(),
                     ),
+                    scan_mode,
                 )
                 .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Ok(Processor::Postgres(RuntimeProcessor::new(
@@ -99,6 +101,7 @@ impl TaskConfig {
         task_processor_channel: DuplexSyncChannel<ProcessMessage, ControlMessage>,
         processor_task_channel: DuplexSyncChannel<ControlMessage, ProcessMessage>,
         trigger: TriggerType,
+        scan_mode: ScanMode,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let processor = Self::build_processor(
@@ -106,6 +109,7 @@ impl TaskConfig {
             &self.schema,
             processor_task_channel,
             self.processor,
+            scan_mode,
         )?
         .to_runnable();
 

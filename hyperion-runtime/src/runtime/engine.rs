@@ -182,6 +182,7 @@ impl Engine {
             task_processor_channel,
             processor_task_channel,
             runtime.trigger_type,
+            runtime.scan_mode,
         )?;
         runnables.extend(tasks);
 

@@ -4,7 +4,7 @@ use hyperion_core::{
     schema::Schema,
     validatable::Validatable,
 };
-use hyperion_lang::algebra_ast::LogicalPlan;
+use hyperion_lang::{algebra_ast::LogicalPlan, scan_mode::ScanMode};
 use postgres::Statement;
 use serde::Deserialize;
 use tracing::{debug, trace};
@@ -48,6 +48,7 @@ impl PostgreSQLProcessor {
         plan: &LogicalPlan,
         schema: &Schema,
         resolver: SystemFieldResolver,
+        scan_mode: ScanMode,
     ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLProcessorConfiguration {
             client_config,
@@ -57,7 +58,7 @@ impl PostgreSQLProcessor {
         let mut client = PostgreSQLClient::connect(client_config)?;
 
         debug!("Compiling SQL query");
-        let mut compiler = SQLQueryCompiler::new(resolver);
+        let mut compiler = SQLQueryCompiler::new(resolver, scan_mode);
         let query = plan.fold(&mut compiler)?.build(&PostgreSQL)?;
 
         let mut table = Table::derive_from_schema(schema);

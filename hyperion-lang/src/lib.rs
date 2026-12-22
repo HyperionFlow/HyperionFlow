@@ -8,4 +8,5 @@ pub mod expression_ast;
 pub mod folder;
 pub mod parser;
 pub mod pipeline;
+pub mod scan_mode;
 pub mod visitor;

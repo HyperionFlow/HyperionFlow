@@ -1,18 +1,34 @@
 #[cfg(test)]
 mod expression_folder {
-    use hyperion_lang::pipeline::PipelineAST;
+    use hyperion_lang::{pipeline::PipelineAST, scan_mode::ScanMode};
     use hyperion_sql::{
         compiler::{SQLQueryCompiler, SystemFieldResolver},
         stores::postgres::database::PostgreSQL,
     };
     use rstest::rstest;
 
-    fn compiler() -> SQLQueryCompiler {
-        SQLQueryCompiler::new(SystemFieldResolver::new(
-            "_key".to_string(),
-            "_ingestion_time".to_string(),
-            "_processing_time".to_string(),
-        ))
+    fn window_compiler() -> SQLQueryCompiler {
+        SQLQueryCompiler::new(
+            SystemFieldResolver::new(
+                "_key".to_string(),
+                "_ingestion_time".to_string(),
+                "_processing_time".to_string(),
+            ),
+            ScanMode::Windowed,
+        )
+    }
+
+    fn incremental_compiler() -> SQLQueryCompiler {
+        SQLQueryCompiler::new(
+            SystemFieldResolver::new(
+                "_key".to_string(),
+                "_ingestion_time".to_string(),
+                "_processing_time".to_string(),
+            ),
+            ScanMode::Incremental {
+                cursor_field: "_processing_time".to_string(),
+            },
+        )
     }
 
     #[rstest]
@@ -36,7 +52,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut compiler());
+        let query = plan.fold(&mut incremental_compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -52,7 +68,9 @@ mod expression_folder {
 
         assert_eq!(
             s,
-            format!("INSERT INTO people (age) SELECT {f}(age) AS age FROM users")
+            format!(
+                "INSERT INTO people (age) SELECT {f}(age) AS age FROM users WHERE _processing_time >= $1 AND _processing_time <= $2"
+            )
         )
     }
 
@@ -82,7 +100,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut compiler());
+        let query = plan.fold(&mut incremental_compiler());
         if let Err(e) = query {
             panic!("{e}")
         }
@@ -96,7 +114,12 @@ mod expression_folder {
 
         let s = s.unwrap();
 
-        assert_eq!(s, expected)
+        assert_eq!(
+            s,
+            format!(
+                "{expected} WHERE _processing_time >= $1 AND _processing_time <= $2"
+            )
+        )
     }
 
     #[rstest]
@@ -110,7 +133,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut compiler());
+        let query = plan.fold(&mut incremental_compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -126,7 +149,9 @@ mod expression_folder {
 
         assert_eq!(
             s,
-            format!("INSERT INTO people (age) SELECT age FROM users WHERE {filter}")
+            format!(
+                "INSERT INTO people (age) SELECT age FROM users WHERE _processing_time >= $1 AND _processing_time <= $2 AND {filter}"
+            )
         );
     }
 
@@ -147,7 +172,7 @@ mod expression_folder {
 
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut compiler());
+        let query = plan.fold(&mut window_compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -189,7 +214,7 @@ mod expression_folder {
         let plan = ast.unwrap().plan();
         dbg!(&plan);
 
-        let query = plan.fold(&mut compiler());
+        let query = plan.fold(&mut window_compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -218,12 +243,12 @@ mod expression_folder {
         let ast = PipelineAST::parse(query).expect("query should parse");
         let query = ast
             .plan()
-            .fold(&mut compiler())
+            .fold(&mut incremental_compiler())
             .expect("query should compile");
 
         assert_eq!(
             query.build(&PostgreSQL).expect("query should build"),
-            "INSERT INTO people (next_age) SELECT age + 1 AS next_age FROM users"
+            "INSERT INTO people (next_age) SELECT age + 1 AS next_age FROM users WHERE _processing_time >= $1 AND _processing_time <= $2"
         );
     }
 
@@ -235,12 +260,12 @@ mod expression_folder {
         let ast = PipelineAST::parse(query).expect("query should parse");
         let query = ast
             .plan()
-            .fold(&mut compiler())
+            .fold(&mut incremental_compiler())
             .expect("query should compile");
 
         assert_eq!(
             query.build(&PostgreSQL).expect("query should build"),
-            "INSERT INTO people (average_age, _key) SELECT AVG(age) AS average_age, _key FROM users GROUP BY _key"
+            "INSERT INTO people (average_age, _key) SELECT AVG(age) AS average_age, _key FROM users WHERE _processing_time >= $1 AND _processing_time <= $2 GROUP BY _key"
         );
     }
 
@@ -252,12 +277,12 @@ mod expression_folder {
         let ast = PipelineAST::parse(query).expect("query should parse");
         let query = ast
             .plan()
-            .fold(&mut compiler())
+            .fold(&mut incremental_compiler())
             .expect("query should compile");
 
         assert_eq!(
             query.build(&PostgreSQL).expect("query should build"),
-            "INSERT INTO people (total) SELECT SUM(value) AS total FROM users GROUP BY lastname, firstname"
+            "INSERT INTO people (total) SELECT SUM(value) AS total FROM users WHERE _processing_time >= $1 AND _processing_time <= $2 GROUP BY lastname, firstname"
         );
     }
 }

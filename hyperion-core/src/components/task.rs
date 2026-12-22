@@ -1,5 +1,5 @@
 use thiserror::Error;
-use tracing::{error, info, trace};
+use tracing::{debug, error, info, trace};
 
 use crate::{
     components::{
@@ -147,7 +147,7 @@ where
                 let action = res.unwrap();
 
                 if let TriggerAction::Fire(m) = action {
-                    trace!(action = ?m, "Triggering processor");
+                    debug!(action = ?m, "Triggering processor");
                     if let Some(position) = position.as_ref() {
                         if let Err(e) = self.checkpoint.stage_checkpoint(position) {
                             error!(error = %e, "Error staging task checkpoint file");

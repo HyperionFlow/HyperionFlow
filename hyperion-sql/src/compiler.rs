@@ -7,6 +7,7 @@ use hyperion_lang::{
         escape::StoreIdentifier, expression::FieldReference,
     },
     folder::{AlgebraFolder, ExpressionFolder},
+    scan_mode::ScanMode,
 };
 use hyperion_value::Value;
 use indexmap::{Equivalent, IndexMap};
@@ -121,13 +122,15 @@ pub struct SQLTarget {
 pub struct SQLQueryCompiler {
     system_field_resolver: SystemFieldResolver,
     placeholder_allocator: PlaceholderAllocator,
+    scan_mode: ScanMode,
 }
 
 impl SQLQueryCompiler {
-    pub fn new(resolver: SystemFieldResolver) -> Self {
+    pub fn new(resolver: SystemFieldResolver, scan_mode: ScanMode) -> Self {
         SQLQueryCompiler {
             system_field_resolver: resolver,
             placeholder_allocator: PlaceholderAllocator::new(),
+            scan_mode,
         }
     }
 }
@@ -145,8 +148,8 @@ impl AlgebraFolder for SQLQueryCompiler {
     type Error = SQLError;
 
     fn fold_scan(&mut self, scan: &Scan) -> Result<Self::Output, Self::Error> {
-        match scan {
-            Scan::SQLScan(sql_scan) => Ok(SQLQuery {
+        let mut query = match scan {
+            Scan::SQLScan(sql_scan) => SQLQuery {
                 insert: None,
                 project: IndexMap::new(),
                 filter: None,
@@ -154,9 +157,33 @@ impl AlgebraFolder for SQLQueryCompiler {
                 source: SQLSource {
                     table: sql_scan.table.to_owned(),
                 },
-            }),
-            _ => Err(SQLError::UnsupportedType("Invalid scan".to_string())),
-        }
+            },
+            _ => return Err(SQLError::UnsupportedType("Invalid scan".to_string())),
+        };
+
+        if let ScanMode::Incremental { cursor_field } = &self.scan_mode {
+            // column >= X1
+            let left = SQLExpression::Binary {
+                op: String::from(">="),
+                left: SQLExpression::Identifier(Identifier::from(cursor_field.to_owned())).into(),
+                right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate()).into(),
+            };
+            // column <= X2
+            let right = SQLExpression::Binary {
+                op: String::from("<"),
+                left: SQLExpression::Identifier(Identifier::from(cursor_field.to_owned())).into(),
+                right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate()).into(),
+            };
+            // column >= X1 AND column <= X2 => column in range [X1, X2]
+            let expr = SQLExpression::Binary {
+                op: String::from("AND"),
+                left: left.into(),
+                right: right.into(),
+            };
+            query.filter = Some(expr);
+        };
+
+        Ok(query)
     }
 
     fn fold_print(
@@ -441,6 +468,10 @@ impl<'comp> ExpressionFolder for SQLExpressionCompiler<'comp> {
     }
 
     fn fold_placeholder(&mut self, placeholder: &Placeholder) -> Result<Self::Output, Self::Error> {
+        Ok(SQLExpression::PlaceHolder(
+            self.placeholder_allocator.allocate(),
+        ))
+        /*
         // TODO: Definitely change this. Currently just to check if this works
         match placeholder {
             Placeholder::BeginWindow => Ok(SQLExpression::PlaceHolder(
@@ -450,7 +481,7 @@ impl<'comp> ExpressionFolder for SQLExpressionCompiler<'comp> {
                 self.placeholder_allocator.allocate(),
             )),
             _ => panic!(),
-        }
+        }*/
     }
 
     fn fold_nullary_expression(&mut self, op: &NullExpOp) -> Result<Self::Output, Self::Error> {

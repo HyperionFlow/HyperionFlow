@@ -1,6 +1,7 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window, window::TimeUnit},
     folder::AlgebraFolder,
+    scan_mode::ScanMode,
 };
 use hyperion_value::Timestamp;
 
@@ -19,8 +20,8 @@ use crate::{
 pub struct RuntimeCompiler;
 
 pub struct RuntimeAlgebra {
-    // Windowing trigger
     pub trigger_type: TriggerType,
+    pub scan_mode: ScanMode,
 }
 
 impl AlgebraFolder for RuntimeCompiler {
@@ -30,6 +31,9 @@ impl AlgebraFolder for RuntimeCompiler {
     fn fold_scan(&mut self, _scan: &Scan) -> Result<Self::Output, Self::Error> {
         Ok(RuntimeAlgebra {
             trigger_type: TriggerType::ContiniousTrigger(ContiniousTrigger {}),
+            scan_mode: ScanMode::Incremental {
+                cursor_field: "_ingestion_time".to_string(),
+            },
         })
     }
 
@@ -63,9 +67,11 @@ impl AlgebraFolder for RuntimeCompiler {
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         // Extract the type of trigger needed based on the windowing operation
-        let trigger = match window {
+        match window {
             Window::CountWindow { size, column: _ } => {
-                TriggerType::CountTrigger(CountTrigger::new(size.as_i64() as usize))
+                let trigger = TriggerType::CountTrigger(CountTrigger::new(size.as_i64() as usize));
+                input.trigger_type = trigger;
+                input.scan_mode = ScanMode::Windowed;
             }
             Window::TumbleWindow {
                 column: _,
@@ -80,14 +86,15 @@ impl AlgebraFolder for RuntimeCompiler {
                 let lower = Timestamp::now();
                 let mut upper = Timestamp::now();
                 upper.delay(size);
-                TriggerType::TumbleWindowTrigger(WindowTrigger {
+                let trigger = TriggerType::TumbleWindowTrigger(WindowTrigger {
                     size: size,
                     lower,
                     upper,
-                })
+                });
+                input.trigger_type = trigger;
+                input.scan_mode = ScanMode::Windowed;
             }
         };
-        input.trigger_type = trigger;
         Ok(input)
     }
 
