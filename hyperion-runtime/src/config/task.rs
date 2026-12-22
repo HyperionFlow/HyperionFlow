@@ -56,9 +56,19 @@ impl TaskConfig {
         match config.config_type {
             #[cfg(feature = "sql")]
             ProcessorConfigType::Postgres(config) => {
-                let processor =
-                    PostgreSQLProcessor::connect(config, build_context.logical_plan, schema)
-                        .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
+                use hyperion_sql::compiler::SystemFieldResolver;
+
+                let processor = PostgreSQLProcessor::connect(
+                    config,
+                    build_context.logical_plan,
+                    schema,
+                    SystemFieldResolver::new(
+                        "_key".to_string(),
+                        "_ingestion_time".to_string(),
+                        "_processing_time".to_string(),
+                    ),
+                )
+                .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Ok(Processor::Postgres(RuntimeProcessor::new(
                     processor, channel,
                 )))

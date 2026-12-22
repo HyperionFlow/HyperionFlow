@@ -26,7 +26,11 @@ mod tests {
     }
 
     fn get_default_table() -> Table {
-        let id = Column::new("id", hyperion_sql::value_types::SQLValueType::Integer, false);
+        let id = Column::new(
+            "id",
+            hyperion_sql::value_types::SQLValueType::Integer,
+            false,
+        );
         let name = Column::new("name", hyperion_sql::value_types::SQLValueType::Text, false);
         Table::new("test", vec![id, name])
     }

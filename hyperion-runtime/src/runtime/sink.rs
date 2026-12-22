@@ -13,8 +13,12 @@ use crate::{
     },
 };
 
-pub type RuntimeSink =
-    Sink<DuplexSyncChannel<ControlMessage, Vec<RecordEventMessage>>, Reader, SerializerType, Producer>;
+pub type RuntimeSink = Sink<
+    DuplexSyncChannel<ControlMessage, Vec<RecordEventMessage>>,
+    Reader,
+    SerializerType,
+    Producer,
+>;
 
 impl Runnable for RuntimeSink {
     type Output = Result<(), EngineError>;

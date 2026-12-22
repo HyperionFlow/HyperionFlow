@@ -108,7 +108,6 @@ impl StoreReader for PostgreSQLReader {
             .pgclient
             .query(&self.statement, &[&m.time.as_i64()]);
         if let Ok(rows) = res {
-            dbg!(&rows);
             for row in rows {
                 if row.is_empty() {
                     continue;

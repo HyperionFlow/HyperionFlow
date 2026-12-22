@@ -150,7 +150,7 @@ mod ast_parse {
         let check = move |aggregate: &Aggregate| {
             let group_by = &aggregate.group_by;
 
-            for (field_reference, field) in group_by.columns.iter().zip(&columns) {
+            for (field_reference, field) in group_by.fields.iter().zip(&columns) {
                 match field_reference {
                     FieldReference::Field(f) => {
                         if let FieldReference::Field(field) = field {

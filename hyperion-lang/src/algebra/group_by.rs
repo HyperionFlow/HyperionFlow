@@ -11,7 +11,7 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub struct GroupBy {
-    pub columns: Vec<FieldReference>,
+    pub fields: Vec<FieldReference>,
 }
 
 impl<'i> FromPair<'i> for GroupBy {
@@ -23,6 +23,6 @@ impl<'i> FromPair<'i> for GroupBy {
             columns.push(field);
         }
 
-        Ok(Self { columns })
+        Ok(Self { fields: columns })
     }
 }
