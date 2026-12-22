@@ -52,5 +52,8 @@ pub trait AlgebraMutVisitor {
     fn visit_project_mut(&mut self, project: &mut Project) -> Result<Self::Output, Self::Error>;
     fn visit_filter_mut(&mut self, filter: &mut Filter) -> Result<Self::Output, Self::Error>;
     fn visit_window_mut(&mut self, window: &mut Window) -> Result<Self::Output, Self::Error>;
-    fn visit_aggregate_mut(&mut self, aggregate: &Aggregate) -> Result<Self::Output, Self::Error>;
+    fn visit_aggregate_mut(
+        &mut self,
+        aggregate: &mut Aggregate,
+    ) -> Result<Self::Output, Self::Error>;
 }

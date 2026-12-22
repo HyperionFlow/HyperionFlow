@@ -1,8 +1,19 @@
 #[cfg(test)]
 mod expression_folder {
     use hyperion_lang::pipeline::PipelineAST;
-    use hyperion_sql::{compiler::SQLQueryCompiler, stores::postgres::database::PostgreSQL};
+    use hyperion_sql::{
+        compiler::{SQLQueryCompiler, SystemFieldResolver},
+        stores::postgres::database::PostgreSQL,
+    };
     use rstest::rstest;
+
+    fn compiler() -> SQLQueryCompiler {
+        SQLQueryCompiler::new(SystemFieldResolver::new(
+            "_key".to_string(),
+            "_ingestion_time".to_string(),
+            "_processing_time".to_string(),
+        ))
+    }
 
     #[rstest]
     #[case("ABS")]
@@ -25,7 +36,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -71,7 +82,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut compiler());
         if let Err(e) = query {
             panic!("{e}")
         }
@@ -99,7 +110,7 @@ mod expression_folder {
         }
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -136,7 +147,7 @@ mod expression_folder {
 
         let plan = ast.unwrap().plan();
 
-        let query = plan.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -178,7 +189,7 @@ mod expression_folder {
         let plan = ast.unwrap().plan();
         dbg!(&plan);
 
-        let query = plan.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut compiler());
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -199,5 +210,54 @@ mod expression_folder {
                 "INSERT INTO people (avg) SELECT AVG(age) AS avg FROM users WHERE (age > 25) AND (_processing_time >= $1 AND _processing_time <= $2) GROUP BY lastname"
             )
         )
+    }
+
+    #[test]
+    fn query_raw_sql_expression() {
+        let query = "FROM SQL(users) |> PROJECT SQL(age + 1) AS next_age INTO SQL(people)";
+        let ast = PipelineAST::parse(query).expect("query should parse");
+        let query = ast
+            .plan()
+            .fold(&mut compiler())
+            .expect("query should compile");
+
+        assert_eq!(
+            query.build(&PostgreSQL).expect("query should build"),
+            "INSERT INTO people (next_age) SELECT age + 1 AS next_age FROM users"
+        );
+    }
+
+    #[test]
+    fn query_aggregate_by_system_key() {
+        let query = "FROM SQL(users)
+            |> AGGREGATE AVG(age) AS average_age BY __KEY__
+            INTO SQL(people)";
+        let ast = PipelineAST::parse(query).expect("query should parse");
+        let query = ast
+            .plan()
+            .fold(&mut compiler())
+            .expect("query should compile");
+
+        assert_eq!(
+            query.build(&PostgreSQL).expect("query should build"),
+            "INSERT INTO people (average_age, _key) SELECT AVG(age) AS average_age, _key FROM users GROUP BY _key"
+        );
+    }
+
+    #[test]
+    fn query_aggregate_by_multiple_fields() {
+        let query = "FROM SQL(users)
+            |> AGGREGATE SUM(value) AS total BY lastname, firstname
+            INTO SQL(people)";
+        let ast = PipelineAST::parse(query).expect("query should parse");
+        let query = ast
+            .plan()
+            .fold(&mut compiler())
+            .expect("query should compile");
+
+        assert_eq!(
+            query.build(&PostgreSQL).expect("query should build"),
+            "INSERT INTO people (total) SELECT SUM(value) AS total FROM users GROUP BY lastname, firstname"
+        );
     }
 }

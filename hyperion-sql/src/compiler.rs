@@ -8,7 +8,7 @@ use hyperion_lang::{
 };
 use hyperion_value::Value;
 use indexmap::{Equivalent, IndexMap};
-use tracing::{trace, warn};
+use tracing::{span::Id, trace, warn};
 
 use crate::{database_type::DatabaseType, error::SQLError};
 
@@ -116,7 +116,17 @@ pub struct SQLTarget {
     columns: Vec<Identifier>,
 }
 
-pub struct SQLQueryCompiler;
+pub struct SQLQueryCompiler {
+    system_field_resolver: SystemFieldResolver,
+}
+
+impl SQLQueryCompiler {
+    pub fn new(resolver: SystemFieldResolver) -> Self {
+        SQLQueryCompiler {
+            system_field_resolver: resolver,
+        }
+    }
+}
 
 impl AlgebraFolder for SQLQueryCompiler {
     type Output = SQLQuery;
@@ -285,7 +295,7 @@ impl AlgebraFolder for SQLQueryCompiler {
 
         input.project.insert(alias, Some(expr));
 
-        for field_reference in aggregate.group_by.columns.iter() {
+        for field_reference in aggregate.group_by.fields.iter() {
             match field_reference {
                 FieldReference::Field(field) => {
                     if field.is_nested() {
@@ -295,10 +305,11 @@ impl AlgebraFolder for SQLQueryCompiler {
                     input.group_by.push(Identifier::from(field.as_string()));
                 }
                 FieldReference::SystemField(system_field) => {
-                    if system_field.eq(&SystemField::Window) {
-                        continue;
+                    let vec = self.system_field_resolver.group_by(system_field)?;
+                    for item in vec {
+                        input.group_by.push(item.clone());
+                        input.project.insert(item, None);
                     }
-                    return Err(SQLError::InvalidSystemField(system_field.to_owned()));
                 }
             }
         }
@@ -472,6 +483,43 @@ impl ExpressionFolder for SQLExpressionCompiler {
             }
             FieldReference::SystemField(system_field) => {
                 return Err(SQLError::InvalidSystemField(system_field.to_owned()));
+            }
+        }
+    }
+}
+
+pub struct SystemFieldResolver {
+    key: Identifier,
+    ingestion_time: Identifier,
+    processing_time: Identifier,
+}
+
+impl SystemFieldResolver {
+    pub fn new(key: String, ingestion_time: String, processing_time: String) -> Self {
+        Self {
+            key: Identifier::from(key),
+            ingestion_time: Identifier::from(ingestion_time),
+            processing_time: Identifier::from(processing_time),
+        }
+    }
+
+    pub fn expression(&self, field: &SystemField) -> Result<Identifier, SQLError> {
+        let column = match field {
+            SystemField::Window => todo!(),
+            SystemField::Key => &self.key,
+            SystemField::ProcessingTime => &self.processing_time,
+            SystemField::IngestionTime => &self.ingestion_time,
+        };
+
+        Ok(column.clone())
+    }
+
+    pub fn group_by(&self, field: &SystemField) -> Result<Vec<Identifier>, SQLError> {
+        match field {
+            SystemField::Window => Ok(vec![]),
+            _ => {
+                let expr = self.expression(field)?;
+                Ok(vec![expr])
             }
         }
     }

@@ -13,6 +13,7 @@ use hyperion_value::Value;
 
 use crate::runtime::engine::EngineError;
 
+/*
 pub struct RuntimeExpressionVisitor {
     window_keyword: &'static str,
     key_keyword: &'static str,
@@ -103,7 +104,7 @@ impl ExpressionMutVisitor for RuntimeExpressionVisitor {
     ) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
-}
+}*/
 
 /// The Runtime visitor.
 ///
@@ -145,11 +146,6 @@ impl AlgebraMutVisitor for RuntimeAlgebraVisitor {
     }
 
     fn visit_project_mut(&mut self, project: &mut Project) -> Result<Self::Output, Self::Error> {
-        for part in project.expressions.iter_mut() {
-            part.expression
-                .accept_mut(&mut RuntimeExpressionVisitor::default())?;
-        }
-
         // Inject the `_processing_time` field into the projection plan
         let logical = AliasExpression {
             expression: LogicalExpression::from(Expression::Nullary {
@@ -183,9 +179,7 @@ impl AlgebraMutVisitor for RuntimeAlgebraVisitor {
     }
 
     fn visit_filter_mut(&mut self, _filter: &mut Filter) -> Result<Self::Output, Self::Error> {
-        _filter
-            .expression
-            .accept_mut(&mut RuntimeExpressionVisitor::default())
+        Ok(())
     }
 
     fn visit_window_mut(&mut self, window: &mut Window) -> Result<Self::Output, Self::Error> {
@@ -210,7 +204,10 @@ impl AlgebraMutVisitor for RuntimeAlgebraVisitor {
         Ok(())
     }
 
-    fn visit_aggregate_mut(&mut self, _aggregate: &Aggregate) -> Result<Self::Output, Self::Error> {
+    fn visit_aggregate_mut(
+        &mut self,
+        aggregate: &mut Aggregate,
+    ) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 }

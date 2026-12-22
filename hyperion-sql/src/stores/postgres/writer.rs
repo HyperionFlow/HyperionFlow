@@ -68,7 +68,7 @@ impl PostgreSQLWriter {
         Ok(())
     }
 
-    fn prepare_insert(
+    fn prepare_write(
         client: &mut PostgreSQLClient,
         table: &Table,
     ) -> Result<Statement, PostgreSQLError> {
@@ -95,7 +95,7 @@ impl PostgreSQLWriter {
         let mut table = Table::derive_from_schema(schema);
         Self::extend_table(&mut table, key_name)?;
         Self::create_table(&mut client, &table)?;
-        let statement = Self::prepare_insert(&mut client, &table)?;
+        let statement = Self::prepare_write(&mut client, &table)?;
 
         Ok(PostgreSQLWriter {
             client,

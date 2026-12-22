@@ -10,7 +10,7 @@ use serde::Deserialize;
 use tracing::{debug, trace};
 
 use crate::{
-    compiler::SQLQueryCompiler,
+    compiler::{SQLQueryCompiler, SystemFieldResolver},
     query::QueryBuilder,
     stores::postgres::{
         client::PostgreSQLClient, config::PostgreSQLConfiguration, database::PostgreSQL,
@@ -47,6 +47,7 @@ impl PostgreSQLProcessor {
         config: PostgreSQLProcessorConfiguration,
         plan: &LogicalPlan,
         schema: &Schema,
+        resolver: SystemFieldResolver,
     ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLProcessorConfiguration {
             client_config,
@@ -56,13 +57,14 @@ impl PostgreSQLProcessor {
         let mut client = PostgreSQLClient::connect(client_config)?;
 
         debug!("Compiling SQL query");
-        let query = plan.fold(&mut SQLQueryCompiler)?.build(&PostgreSQL)?;
+        let mut compiler = SQLQueryCompiler::new(resolver);
+        let query = plan.fold(&mut compiler)?.build(&PostgreSQL)?;
 
         let mut table = Table::derive_from_schema(schema);
         //Self::extend_table(&mut table)?;
         Self::create_table(&mut client, &table)?;
 
-        trace!("Preparing SQL statement for query {query}");
+        debug!("Preparing SQL statement for query {query}");
         let statement = client.prepare_statement(&query)?;
 
         Ok(PostgreSQLProcessor {
