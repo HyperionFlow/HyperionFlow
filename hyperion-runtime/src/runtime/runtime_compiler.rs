@@ -5,7 +5,11 @@ use hyperion_lang::{
 use hyperion_value::Timestamp;
 
 use crate::{
-    config::trigger::{self, CountTrigger, TriggerType, WindowTrigger},
+    config::trigger::{
+        ContiniousTrigger, CountTrigger,
+        TriggerType::{self},
+        WindowTrigger,
+    },
     runtime::engine::EngineError,
 };
 
@@ -16,7 +20,7 @@ pub struct RuntimeCompiler;
 
 pub struct RuntimeAlgebra {
     // Windowing trigger
-    pub trigger_type: Option<TriggerType>,
+    pub trigger_type: TriggerType,
 }
 
 impl AlgebraFolder for RuntimeCompiler {
@@ -24,7 +28,9 @@ impl AlgebraFolder for RuntimeCompiler {
     type Error = EngineError;
 
     fn fold_scan(&mut self, _scan: &Scan) -> Result<Self::Output, Self::Error> {
-        Ok(RuntimeAlgebra { trigger_type: None })
+        Ok(RuntimeAlgebra {
+            trigger_type: TriggerType::ContiniousTrigger(ContiniousTrigger {}),
+        })
     }
 
     fn fold_print(
@@ -81,7 +87,7 @@ impl AlgebraFolder for RuntimeCompiler {
                 })
             }
         };
-        input.trigger_type = Some(trigger);
+        input.trigger_type = trigger;
         Ok(input)
     }
 

@@ -181,7 +181,7 @@ impl Engine {
             task_sink_channel,
             task_processor_channel,
             processor_task_channel,
-            runtime.trigger_type.unwrap(),
+            runtime.trigger_type,
         )?;
         runnables.extend(tasks);
 

@@ -1,3 +1,5 @@
+use std::ops::Add;
+
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     expression::{
@@ -118,12 +120,22 @@ pub struct SQLTarget {
 
 pub struct SQLQueryCompiler {
     system_field_resolver: SystemFieldResolver,
+    placeholder_allocator: PlaceholderAllocator,
 }
 
 impl SQLQueryCompiler {
     pub fn new(resolver: SystemFieldResolver) -> Self {
         SQLQueryCompiler {
             system_field_resolver: resolver,
+            placeholder_allocator: PlaceholderAllocator::new(),
+        }
+    }
+}
+
+impl SQLQueryCompiler {
+    pub fn get_sql_expression_compiler<'comp>(&'comp mut self) -> SQLExpressionCompiler<'comp> {
+        SQLExpressionCompiler {
+            placeholder_allocator: &mut self.placeholder_allocator,
         }
     }
 }
@@ -171,7 +183,7 @@ impl AlgebraFolder for SQLQueryCompiler {
         project: &Project,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        let mut expr_compiler = SQLExpressionCompiler;
+        let mut expr_compiler = self.get_sql_expression_compiler();
         for expr in project.expressions.iter() {
             let expr_res = expr.expression.fold(&mut expr_compiler)?;
             match expr_res {
@@ -198,8 +210,21 @@ impl AlgebraFolder for SQLQueryCompiler {
         filter: &Filter,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        let expr = filter.expression.fold(&mut SQLExpressionCompiler)?;
-        input.filter = Some(expr);
+        let expr = filter
+            .expression
+            .fold(&mut self.get_sql_expression_compiler())?;
+
+        // If filter is already present, combine through AND clause
+        if let Some(query_filter) = input.filter {
+            input.filter = Some(SQLExpression::Binary {
+                op: String::from("AND"),
+                left: query_filter.into(),
+                right: expr.into(),
+            });
+        } else {
+            input.filter = Some(expr);
+        }
+
         Ok(input)
     }
 
@@ -220,13 +245,15 @@ impl AlgebraFolder for SQLQueryCompiler {
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
                         left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
-                        right: SQLExpression::PlaceHolder(1).into(),
+                        right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate())
+                            .into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
                         left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
-                        right: SQLExpression::PlaceHolder(2).into(),
+                        right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate())
+                            .into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
                     SQLExpression::Binary {
@@ -251,13 +278,15 @@ impl AlgebraFolder for SQLQueryCompiler {
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
                         left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
-                        right: SQLExpression::PlaceHolder(1).into(),
+                        right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate())
+                            .into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
                         left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
-                        right: SQLExpression::PlaceHolder(2).into(),
+                        right: SQLExpression::PlaceHolder(self.placeholder_allocator.allocate())
+                            .into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
                     SQLExpression::Binary {
@@ -290,7 +319,10 @@ impl AlgebraFolder for SQLQueryCompiler {
         aggregate: &Aggregate,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        let expr = aggregate.expr.expression.fold(&mut SQLExpressionCompiler)?;
+        let expr = aggregate
+            .expr
+            .expression
+            .fold(&mut self.get_sql_expression_compiler())?;
         let alias = aggregate.expr.alias.clone().unwrap();
 
         input.project.insert(alias, Some(expr));
@@ -380,9 +412,11 @@ impl SQLExpression {
 }
 
 #[derive(Debug)]
-pub struct SQLExpressionCompiler;
+pub struct SQLExpressionCompiler<'comp> {
+    placeholder_allocator: &'comp mut PlaceholderAllocator,
+}
 
-impl ExpressionFolder for SQLExpressionCompiler {
+impl<'comp> ExpressionFolder for SQLExpressionCompiler<'comp> {
     type Output = SQLExpression;
     type Error = SQLError;
 
@@ -408,9 +442,13 @@ impl ExpressionFolder for SQLExpressionCompiler {
 
     fn fold_placeholder(&mut self, placeholder: &Placeholder) -> Result<Self::Output, Self::Error> {
         // TODO: Definitely change this. Currently just to check if this works
-        match placeholder.as_str() {
-            "__BEGIN_WINDOW__" => Ok(SQLExpression::PlaceHolder(1)),
-            "__END_WINDOW__" => Ok(SQLExpression::PlaceHolder(2)),
+        match placeholder {
+            Placeholder::BeginWindow => Ok(SQLExpression::PlaceHolder(
+                self.placeholder_allocator.allocate(),
+            )),
+            Placeholder::EndWindow => Ok(SQLExpression::PlaceHolder(
+                self.placeholder_allocator.allocate(),
+            )),
             _ => panic!(),
         }
     }
@@ -522,5 +560,21 @@ impl SystemFieldResolver {
                 Ok(vec![expr])
             }
         }
+    }
+}
+
+#[derive(Debug)]
+pub struct PlaceholderAllocator {
+    current: usize,
+}
+
+impl PlaceholderAllocator {
+    pub fn new() -> Self {
+        Self { current: 0 }
+    }
+
+    pub fn allocate(&mut self) -> usize {
+        self.current += 1;
+        self.current
     }
 }

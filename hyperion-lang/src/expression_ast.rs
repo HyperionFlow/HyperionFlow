@@ -79,10 +79,6 @@ impl LogicalExpression {
                 };
                 self.tree.add(unary)
             }
-            Rule::PLACEHOLDER => {
-                let placeholder = Expression::Placeholder(Placeholder::from_pair(expr)?);
-                self.tree.add(placeholder)
-            }
             Rule::IDENTIFIER => {
                 let identifier = Expression::Identifier(Identifier::from_pair(expr)?);
                 self.tree.add(identifier)
@@ -103,6 +99,7 @@ impl LogicalExpression {
                         Rule::escaper,
                         Rule::unary_function,
                         Rule::IDENTIFIER,
+                        Rule::FIELD_REFERENCE,
                         Rule::FLOAT,
                         Rule::INTEGER,
                         Rule::BOOL,

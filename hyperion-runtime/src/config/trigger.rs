@@ -17,6 +17,7 @@ use tracing::trace;
 #[serde(rename_all = "snake_case", tag = "type", content = "config")]
 #[serde(deny_unknown_fields)]
 pub enum TriggerType {
+    ContiniousTrigger(ContiniousTrigger),
     CountTrigger(CountTrigger),
     TumbleWindowTrigger(WindowTrigger),
 }
@@ -24,6 +25,7 @@ pub enum TriggerType {
 impl Validatable for TriggerType {
     fn validate(&self) -> Result<(), ValidationError> {
         match self {
+            TriggerType::ContiniousTrigger(trigger) => trigger.validate(),
             TriggerType::CountTrigger(count) => count.validate(),
             TriggerType::TumbleWindowTrigger(tumble) => tumble.validate(),
         }
@@ -36,6 +38,7 @@ impl Trigger for TriggerType {
         event: EventRecord<'event>,
     ) -> Result<TriggerAction, TriggerError> {
         match self {
+            TriggerType::ContiniousTrigger(trigger) => trigger.on_event(event),
             TriggerType::CountTrigger(trigger) => trigger.on_event(event),
             TriggerType::TumbleWindowTrigger(trigger) => trigger.on_event(event),
         }
@@ -43,6 +46,7 @@ impl Trigger for TriggerType {
 
     fn reset(&mut self) {
         match self {
+            TriggerType::ContiniousTrigger(trigger) => trigger.reset(),
             TriggerType::CountTrigger(trigger) => trigger.reset(),
             TriggerType::TumbleWindowTrigger(trigger) => trigger.reset(),
         }
@@ -50,6 +54,7 @@ impl Trigger for TriggerType {
 
     fn on_processing_time(&mut self, current: Timestamp) -> Result<TriggerAction, TriggerError> {
         match self {
+            TriggerType::ContiniousTrigger(trigger) => trigger.on_processing_time(current),
             TriggerType::CountTrigger(trigger) => trigger.on_processing_time(current),
             TriggerType::TumbleWindowTrigger(trigger) => trigger.on_processing_time(current),
         }
@@ -172,5 +177,35 @@ impl Trigger for CountTrigger {
     fn reset(&mut self) {
         self.lower_timestamp = None;
         self.counter = 0;
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ContiniousTrigger {}
+
+impl Validatable for ContiniousTrigger {
+    fn validate(&self) -> Result<(), ValidationError> {
+        Ok(())
+    }
+}
+
+impl Trigger for ContiniousTrigger {
+    fn reset(&mut self) {}
+
+    fn on_event<'event>(
+        &mut self,
+        _event: EventRecord<'event>,
+    ) -> Result<TriggerAction, TriggerError> {
+        Ok(TriggerAction::Fire(ProcessMessage {
+            data: TimeRange {
+                lower: *_event.ingestion_time,
+                upper: *_event.ingestion_time,
+            },
+            operation: Operation::Range,
+        }))
+    }
+
+    fn on_processing_time(&mut self, _current: Timestamp) -> Result<TriggerAction, TriggerError> {
+        Ok(TriggerAction::Continue)
     }
 }

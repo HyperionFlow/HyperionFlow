@@ -158,16 +158,16 @@ impl AlgebraMutVisitor for RuntimeAlgebraVisitor {
         // If a time window is present in the plan, add begin and end window placeholders for the table
         if self.has_time_window {
             let begin = AliasExpression {
-                expression: LogicalExpression::from(Expression::Placeholder(Placeholder::from(
-                    "__BEGIN_WINDOW__",
-                ))),
+                expression: LogicalExpression::from(Expression::Placeholder(
+                    Placeholder::BeginWindow,
+                )),
                 alias: Some(Identifier::from(self.window_begin_column)),
             };
 
             let end = AliasExpression {
-                expression: LogicalExpression::from(Expression::Placeholder(Placeholder::from(
-                    "__END_WINDOW__",
-                ))),
+                expression: LogicalExpression::from(Expression::Placeholder(
+                    Placeholder::EndWindow,
+                )),
                 alias: Some(Identifier::from(self.window_end_column)),
             };
 
